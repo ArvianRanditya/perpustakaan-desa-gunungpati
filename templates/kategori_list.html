@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Kelola Kategori Buku{% endblock %}
+{% block page_title %}Kategori Buku{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Form Tambah Kategori -->
+  <div class="col-12 col-lg-4">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          <span>Tambah Kategori Baru</span>
+        </h5>
+      </div>
+      <div class="p-4">
+        <form method="POST">
+          <div class="mb-3">
+            <label for="nama" class="form-label">Nama Kategori <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="nama" name="nama" placeholder="Contoh: Novel Remaja, Pertanian" required>
+            <div class="form-text text-muted small">Kelompokkan buku agar mempermudah penataan rak.</div>
+          </div>
+          <button type="submit" class="btn btn-primary-blue w-100 justify-content-center shadow-sm">
+            <span>Simpan Kategori</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel Kategori -->
+  <div class="col-12 col-lg-8">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+          <span>Daftar Kategori Buku</span>
+        </h5>
+        <span class="badge bg-light text-secondary border tabular-nums">{{ kategori|length }} Kategori</span>
+      </div>
+      <div class="p-0">
+        <div class="table-responsive">
+          <table class="table-dash">
+            <thead>
+              <tr>
+                <th style="width: 50px;" class="text-center">No</th>
+                <th>Nama Kategori</th>
+                <th class="text-center">Jumlah Judul</th>
+                <th class="text-center">Total Eksemplar</th>
+                <th class="text-end pe-4" style="width: 140px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for k in kategori %}
+              <tr>
+                <td class="text-center text-muted small tabular-nums">{{ loop.index }}</td>
+                <td class="fw-semibold text-dark">{{ k.nama }}</td>
+                <td class="text-center">
+                  <a href="{{ url_for('buku_list', kategori_id=k.id) }}" class="badge-tag text-decoration-none tabular-nums">
+                    {{ k.jumlah_buku }} judul
+                  </a>
+                </td>
+                <td class="text-center tabular-nums text-secondary small">
+                  {{ k.total_eksemplar }} eks
+                </td>
+                <td class="text-end pe-4">
+                  <div class="btn-group btn-group-sm">
+                    <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2" data-bs-toggle="modal" data-bs-target="#modalEdit{{ k.id }}" title="Ubah Nama">
+                      <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    </button>
+                    <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2 text-danger" data-bs-toggle="modal" data-bs-target="#modalHapus{{ k.id }}" title="Hapus Kategori">
+                      <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    </button>
+                  </div>
+
+                  <!-- Modal Edit -->
+                  <div class="modal fade" id="modalEdit{{ k.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                      <div class="modal-content border-0 shadow-lg text-start">
+                        <form method="POST" action="{{ url_for('kategori_edit', id=k.id) }}">
+                          <div class="modal-header border-bottom">
+                            <h6 class="modal-title fw-bold">Ubah Nama Kategori</h6>
+                            <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                          </div>
+                          <div class="modal-body p-4">
+                            <label class="form-label">Nama Kategori</label>
+                            <input type="text" class="form-control" name="nama" value="{{ k.nama }}" required>
+                          </div>
+                          <div class="modal-footer border-top bg-light bg-opacity-50">
+                            <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-primary-blue btn-sm">Simpan Perubahan</button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Modal Hapus -->
+                  <div class="modal fade" id="modalHapus{{ k.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                      <div class="modal-content border-0 shadow-lg text-start">
+                        <div class="modal-header border-bottom">
+                          <h6 class="modal-title fw-bold text-danger">Hapus Kategori</h6>
+                          <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                          <p class="small text-muted mb-2">Yakin ingin menghapus kategori <strong>{{ k.nama }}</strong>?</p>
+                          <div class="alert alert-light border small text-secondary mb-0">
+                            Koleksi buku terkait tidak akan dihapus, melainkan dikelompokkan ke <em>Tanpa Kategori</em>.
+                          </div>
+                        </div>
+                        <div class="modal-footer border-top bg-light bg-opacity-50">
+                          <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                          <form method="POST" action="{{ url_for('kategori_hapus', id=k.id) }}">
+                            <button type="submit" class="btn btn-danger btn-sm fw-semibold">Ya, Hapus</button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted small">Belum ada kategori buku tersimpan.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

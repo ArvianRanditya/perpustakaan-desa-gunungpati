@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}Katalog Data Buku{% endblock %}
+{% block page_title %}Katalog Data Buku{% endblock %}
+
+{% block content %}
+<!-- Page Header -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold text-dark mb-1">Katalog Data Buku</h3>
+    <p class="text-muted mb-0 small">Koleksi terdaftar: <strong class="text-dark tabular-nums">{{ buku|length }}</strong> judul buku.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('buku_tambah') }}" class="btn btn-primary-blue shadow-sm">
+      <svg class="icon-svg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <span>Tambah Buku</span>
+    </a>
+    <a href="{{ url_for('import_export') }}" class="btn btn-secondary-white">
+      <svg class="icon-svg text-secondary" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+      <span>Import / Export</span>
+    </a>
+    <a href="{{ url_for('cetak_label_semua', kategori_id=kategori_id) }}" target="_blank" class="btn btn-secondary-white">
+      <svg class="icon-svg text-secondary" viewBox="0 0 24 24"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+      <span>Cetak Label Rak</span>
+    </a>
+  </div>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="dash-card mb-4">
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('buku_list') }}" class="row g-2 align-items-center">
+      <div class="col-12 col-md-5">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0 text-muted">
+            <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" name="q" value="{{ q }}" class="form-control border-start-0 ps-0" placeholder="Cari judul buku, pengarang, atau kode...">
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <select name="kategori_id" class="form-select">
+          <option value="">Semua Kategori</option>
+          {% for k in kategori_list %}
+          <option value="{{ k.id }}" {% if kategori_id|string == k.id|string %}selected{% endif %}>{{ k.nama }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <select name="rak" class="form-select">
+          <option value="">Semua Lokasi Rak</option>
+          {% for r in daftar_rak %}
+          <option value="{{ r }}" {% if rak == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary-blue flex-fill justify-content-center">
+          <span>Filter</span>
+        </button>
+        {% if q or kategori_id or rak %}
+        <a href="{{ url_for('buku_list') }}" class="btn btn-secondary-white" title="Reset filter">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Table Data Buku -->
+<div class="dash-card">
+  <div class="p-0">
+    <div class="table-responsive">
+      <table class="table-dash">
+        <thead>
+          <tr>
+            <th style="width: 50px;" class="text-center">No</th>
+            <th>Kode Buku</th>
+            <th>Judul & Informasi</th>
+            <th>Kategori</th>
+            <th>Tahun</th>
+            <th class="text-center">Stok</th>
+            <th>Rak</th>
+            <th class="text-end pe-4" style="min-width: 150px;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in buku %}
+          <tr>
+            <td class="text-center text-muted small tabular-nums">{{ loop.index }}</td>
+            <td>
+              <span class="badge-code">{{ b.kode }}</span>
+            </td>
+            <td>
+              <div class="fw-semibold text-dark">{{ b.judul }}</div>
+              <div class="small text-muted">
+                {{ b.pengarang or 'Pengarang -' }} &bull; <span class="text-secondary">{{ b.penerbit or 'Penerbit -' }}</span>
+              </div>
+            </td>
+            <td>
+              <span class="badge-tag">{{ b.kategori_nama or 'Umum' }}</span>
+            </td>
+            <td class="tabular-nums small text-secondary">{{ b.tahun or '-' }}</td>
+            <td class="text-center">
+              <span class="badge {% if b.jumlah > 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} px-2 py-1 tabular-nums small">
+                {{ b.jumlah }} eks
+              </span>
+            </td>
+            <td>
+              <span class="small text-secondary fw-medium">{{ b.rak or '-' }}</span>
+            </td>
+            <td class="text-end pe-4">
+              <div class="btn-group btn-group-sm">
+                <a href="{{ url_for('buku_label', id=b.id) }}" target="_blank" class="btn btn-secondary-white btn-sm py-1 px-2" title="Cetak Label Buku">
+                  <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                </a>
+                
+                <!-- Tombol Edit Pop-up Modal -->
+                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2" data-bs-toggle="modal" data-bs-target="#modalEditBuku{{ b.id }}" title="Edit Data Buku">
+                  <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                  <span>Edit</span>
+                </button>
+
+                <!-- Tombol Hapus Modal -->
+                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2 text-danger" data-bs-toggle="modal" data-bs-target="#modalHapus{{ b.id }}" title="Hapus Buku">
+                  <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
+              </div>
+
+              <!-- Modal Edit Buku (Pop-up) -->
+              <div class="modal fade" id="modalEditBuku{{ b.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered">
+                  <div class="modal-content border-0 shadow-lg text-start">
+                    <form method="POST" action="{{ url_for('buku_edit', id=b.id) }}">
+                      <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
+                          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                          <span>Edit Data Buku: {{ b.judul }}</span>
+                        </h6>
+                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                      </div>
+
+                      <div class="modal-body p-4">
+                        <div class="row g-3">
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Kode Buku <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control font-monospace" name="kode" value="{{ b.kode }}" required>
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Jumlah Stok (Eksemplar) <span class="text-danger">*</span></label>
+                            <input type="number" min="0" class="form-control" name="jumlah" value="{{ b.jumlah }}" required>
+                          </div>
+                          <div class="col-12">
+                            <label class="form-label">Judul Lengkap Buku <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="judul" value="{{ b.judul }}" required>
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Pengarang / Penulis</label>
+                            <input type="text" class="form-control" name="pengarang" value="{{ b.pengarang or '' }}">
+                          </div>
+                          <div class="col-12 col-md-6">
+                            <label class="form-label">Penerbit</label>
+                            <input type="text" class="form-control" name="penerbit" value="{{ b.penerbit or '' }}">
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">Tahun Terbit</label>
+                            <input type="number" min="1900" max="2100" class="form-control" name="tahun" value="{{ b.tahun or '' }}">
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">Kategori</label>
+                            <select name="kategori_id" class="form-select">
+                              <option value="">-- Tanpa Kategori --</option>
+                              {% for k in kategori_list %}
+                              <option value="{{ k.id }}" {% if b.kategori_id and b.kategori_id|string == k.id|string %}selected{% endif %}>{{ k.nama }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="col-12 col-md-4">
+                            <label class="form-label">Lokasi Rak</label>
+                            <input type="text" class="form-control" name="rak" value="{{ b.rak or '' }}" placeholder="Contoh: Rak A-1">
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="modal-footer border-top bg-light bg-opacity-50">
+                        <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary-blue btn-sm px-3">
+                          <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                          <span>Simpan Perubahan</span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modal Hapus -->
+              <div class="modal fade" id="modalHapus{{ b.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content border-0 shadow-lg text-start">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold text-danger d-flex align-items-center gap-2">
+                        <svg class="icon-svg text-danger" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <span>Hapus Koleksi Buku</span>
+                      </h6>
+                      <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                      <p class="small text-muted mb-2">Apakah Anda yakin ingin menghapus data buku ini secara permanen?</p>
+                      <div class="p-3 bg-light rounded border">
+                        <div class="fw-bold text-dark">{{ b.judul }}</div>
+                        <div class="small text-muted font-monospace mt-1">Kode: {{ b.kode }} &bull; Pengarang: {{ b.pengarang or '-' }}</div>
+                      </div>
+                    </div>
+                    <div class="modal-footer border-top bg-light bg-opacity-50">
+                      <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                      <form method="POST" action="{{ url_for('buku_hapus', id=b.id) }}">
+                        <button type="submit" class="btn btn-danger btn-sm fw-semibold">Hapus Sekarang</button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">
+              <div class="mb-2 text-secondary">
+                <svg class="icon-svg icon-svg-lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              </div>
+              <div class="fw-semibold text-dark">Tidak ada buku yang sesuai kriteria pencarian.</div>
+              {% if q or kategori_id or rak %}
+              <div class="mt-2"><a href="{{ url_for('buku_list') }}" class="btn btn-sm btn-secondary-white">Tampilkan Semua Koleksi</a></div>
+              {% else %}
+              <div class="mt-2"><a href="{{ url_for('buku_tambah') }}" class="btn btn-sm btn-primary-blue">Tambah Buku Pertama</a></div>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if request.args.get('edit_id') %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    var modalEl = document.getElementById("modalEditBuku{{ request.args.get('edit_id') }}");
+    if (modalEl) {
+      var modal = new bootstrap.Modal(modalEl);
+      modal.show();
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

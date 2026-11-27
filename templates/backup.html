@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block title %}Cadangan & Pemulihan Data{% endblock %}
+{% block page_title %}Cadangan & Pemulihan Data{% endblock %}
+
+{% block content %}
+<div class="row g-4 justify-content-center">
+  <div class="col-12 col-lg-10">
+
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+      <div>
+        <h3 class="fw-bold text-dark mb-1">Cadangan & Pemulihan Data (Backup & Restore)</h3>
+        <p class="text-muted mb-0 small">Amankan basis data perpustakaan dari risiko kerusakan perangkat komputer.</p>
+      </div>
+      <div>
+        <form method="POST" action="{{ url_for('backup_buat') }}">
+          <button type="submit" class="btn btn-primary-blue shadow-sm">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+            <span>Buat Cadangan Baru</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Informasi Database Aktif -->
+    <div class="dash-card mb-4">
+      <div class="p-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div class="kpi-icon-box" style="background-color: #f1f5f9; color: #1e293b;">
+            <svg class="icon-svg icon-svg-lg" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+          </div>
+          <div>
+            <div class="fw-bold text-dark">Database Utama Berjalan</div>
+            <div class="text-muted small">Berkas: <code class="text-dark">data/perpustakaan.db</code> &bull; Ukuran: <strong class="tabular-nums text-secondary">{{ db_size }} KB</strong></div>
+          </div>
+        </div>
+        <div class="text-md-end small text-muted">
+          Penyimpanan lokal SQLite3 &bull; Mandiri tanpa server luar
+        </div>
+      </div>
+    </div>
+
+    <!-- Riwayat File Backup -->
+    <div class="dash-card mb-4">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+          <span>Berkas Cadangan Tersimpan</span>
+        </h5>
+        <span class="badge bg-light text-secondary border tabular-nums">{{ backups|length }} Cadangan</span>
+      </div>
+      <div class="p-0">
+        <div class="table-responsive">
+          <table class="table-dash">
+            <thead>
+              <tr>
+                <th style="width: 50px;" class="text-center">No</th>
+                <th>Nama Berkas Cadangan</th>
+                <th>Waktu Pembuatan</th>
+                <th>Ukuran</th>
+                <th class="text-end pe-4" style="width: 200px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in backups %}
+              <tr>
+                <td class="text-center text-muted small tabular-nums">{{ loop.index }}</td>
+                <td>
+                  <span class="badge-code font-monospace">{{ b.filename }}</span>
+                </td>
+                <td class="text-secondary small tabular-nums">{{ b.created_at }}</td>
+                <td><span class="badge bg-light text-secondary border tabular-nums">{{ b.size_kb }} KB</span></td>
+                <td class="text-end pe-4">
+                  <div class="btn-group btn-group-sm">
+                    <a href="{{ url_for('backup_download', filename=b.filename) }}" class="btn btn-secondary-white btn-sm py-1 px-2" title="Unduh ke Flashdisk">
+                      <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                      <span>Unduh</span>
+                    </a>
+                    <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2 text-danger" data-bs-toggle="modal" data-bs-target="#modalRestore{{ loop.index }}" title="Pulihkan berkas ini">
+                      <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                      <span>Pulihkan</span>
+                    </button>
+                  </div>
+
+                  <!-- Modal Restore -->
+                  <div class="modal fade" id="modalRestore{{ loop.index }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                      <div class="modal-content border-0 shadow-lg text-start">
+                        <div class="modal-header border-bottom">
+                          <h6 class="modal-title fw-bold text-danger">Konfirmasi Pemulihan Cadangan</h6>
+                          <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-4">
+                          <p class="small text-secondary mb-2">Apakah Anda yakin ingin memulihkan database dari arsip berikut?</p>
+                          <div class="p-2 bg-light border rounded font-monospace small mb-3">
+                            {{ b.filename }}
+                          </div>
+                          <div class="alert alert-light border small text-muted mb-0">
+                            <strong>Perlindungan Otomatis:</strong> Sistem akan otomatis mencadangkan data saat ini terlebih dahulu sebelum menimpanya.
+                          </div>
+                        </div>
+                        <div class="modal-footer border-top bg-light bg-opacity-50">
+                          <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                          <form method="POST" action="{{ url_for('backup_pulihkan', filename=b.filename) }}">
+                            <button type="submit" class="btn btn-danger btn-sm fw-semibold">Ya, Pulihkan Sekarang</button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted small">
+                  Belum ada berkas cadangan tersimpan. Klik <strong>Buat Cadangan Baru</strong> di atas untuk membuat arsip pertama.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload Cadangan Flashdisk -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <span>Pulihkan Berkas dari Flashdisk (.db)</span>
+        </h5>
+      </div>
+      <div class="p-4">
+        <form method="POST" action="{{ url_for('backup_upload_restore') }}" enctype="multipart/form-data">
+          <div class="row align-items-end g-3">
+            <div class="col-12 col-md-8">
+              <label for="backup_file" class="form-label">Pilih Berkas Cadangan SQLite (.db)</label>
+              <input class="form-control" type="file" id="backup_file" name="backup_file" accept=".db" required>
+            </div>
+            <div class="col-12 col-md-4">
+              <button type="submit" class="btn btn-secondary-white w-100 justify-content-center" onclick="return confirm('PENTING: Memulihkan database akan mengganti data saat ini dengan file yang Anda unggah. Lanjutkan?')">
+                <svg class="icon-svg" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+                <span>Pulihkan dari File</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

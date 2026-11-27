@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- 1. Welcome Hero Banner (Mirip Header di Referensi) -->
+<div class="welcome-hero-card">
+  <div>
+    <h3 class="welcome-title">
+      Selamat Datang, {{ session.get('user') }}! 👋
+    </h3>
+    <p class="welcome-subtitle">
+      Sistem Informasi Perpustakaan &amp; Sirkulasi Buku Kelurahan Gunungpati.
+    </p>
+  </div>
+
+  <!-- Ilustrasi Tumpukan Buku & Tanaman SVG -->
+  <div class="welcome-illustration d-none d-md-flex">
+    <svg width="180" height="95" viewBox="0 0 180 95" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Tanaman Pot Kecil -->
+      <path d="M25 65 L28 85 L42 85 L45 65 Z" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5"/>
+      <ellipse cx="35" cy="65" rx="10" ry="3" fill="#cbd5e1"/>
+      <path d="M35 63 Q30 45 22 42 Q32 48 35 63 Z" fill="#10b981"/>
+      <path d="M35 63 Q40 40 48 38 Q38 46 35 63 Z" fill="#059669"/>
+      <path d="M35 60 Q35 32 32 26 Q38 35 35 60 Z" fill="#34d399"/>
+
+      <!-- Tumpukan Buku 3 Lapis -->
+      <!-- Buku Bawah (Biru Navy) -->
+      <rect x="58" y="68" width="105" height="18" rx="3" fill="#1e3a8a"/>
+      <rect x="65" y="70" width="96" height="14" rx="2" fill="#ffffff"/>
+      <rect x="68" y="72" width="90" height="2" fill="#e2e8f0"/>
+      <rect x="68" y="76" width="90" height="2" fill="#e2e8f0"/>
+      <rect x="68" y="80" width="90" height="2" fill="#e2e8f0"/>
+      <rect x="58" y="68" width="10" height="18" rx="2" fill="#2563eb"/>
+
+      <!-- Buku Tengah (Kuning Amber) -->
+      <rect x="68" y="48" width="95" height="18" rx="3" fill="#d97706"/>
+      <rect x="74" y="50" width="87" height="14" rx="2" fill="#ffffff"/>
+      <rect x="77" y="52" width="80" height="2" fill="#fef3c7"/>
+      <rect x="77" y="56" width="80" height="2" fill="#fef3c7"/>
+      <rect x="77" y="60" width="80" height="2" fill="#fef3c7"/>
+      <rect x="68" y="48" width="9" height="18" rx="2" fill="#f59e0b"/>
+
+      <!-- Buku Atas (Biru Langit) -->
+      <rect x="78" y="28" width="85" height="18" rx="3" fill="#2563eb"/>
+      <rect x="83" y="30" width="78" height="14" rx="2" fill="#ffffff"/>
+      <rect x="86" y="32" width="72" height="2" fill="#eff6ff"/>
+      <rect x="86" y="36" width="72" height="2" fill="#eff6ff"/>
+      <rect x="86" y="40" width="72" height="2" fill="#eff6ff"/>
+      <rect x="78" y="28" width="8" height="18" rx="2" fill="#60a5fa"/>
+
+      <!-- Pita Pembatas Buku -->
+      <path d="M125 28 L125 48 L130 43 L135 48 L135 28 Z" fill="#ef4444"/>
+    </svg>
+  </div>
+</div>
+
+<!-- 2. Row Kartu KPI Metrik (Mirip 5 Card Row di Referensi) -->
+<div class="row g-3 mb-4 align-items-stretch">
+  <!-- Card 1: Total Judul -->
+  <div class="col-12 col-sm-6 col-xl d-flex">
+    <div class="kpi-stat-card w-100">
+      <div class="kpi-icon-box" style="background-color: var(--tint-blue-bg); color: var(--tint-blue-text);">
+        <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+      </div>
+      <div>
+        <div class="kpi-label">Total Judul Buku</div>
+        <div class="kpi-number">{{ total_judul }}</div>
+        <div class="kpi-subtext">Judul Terdaftar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 2: Total Eksemplar -->
+  <div class="col-12 col-sm-6 col-xl d-flex">
+    <div class="kpi-stat-card w-100">
+      <div class="kpi-icon-box" style="background-color: var(--tint-green-bg); color: var(--tint-green-text);">
+        <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+      </div>
+      <div>
+        <div class="kpi-label">Total Eksemplar</div>
+        <div class="kpi-number">{{ total_eksemplar }}</div>
+        <div class="kpi-subtext">Fisik Tersedia</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 3: Anggota -->
+  <div class="col-12 col-sm-6 col-xl d-flex">
+    <div class="kpi-stat-card w-100">
+      <div class="kpi-icon-box" style="background-color: var(--tint-purple-bg); color: var(--tint-purple-text);">
+        <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      </div>
+      <div>
+        <div class="kpi-label">Total Anggota</div>
+        <div class="kpi-number">{{ total_anggota }}</div>
+        <div class="kpi-subtext">Warga Terdaftar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 4: Sedang Dipinjam -->
+  <div class="col-12 col-sm-6 col-xl d-flex">
+    <div class="kpi-stat-card w-100">
+      <div class="kpi-icon-box" style="background-color: var(--tint-amber-bg); color: var(--tint-amber-text);">
+        <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+      </div>
+      <div>
+        <div class="kpi-label">Sedang Dipinjam</div>
+        <div class="kpi-number">{{ total_pinjam }}</div>
+        <div class="kpi-subtext">Buku di Luar</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 5: Kategori -->
+  <div class="col-12 col-sm-6 col-xl d-flex">
+    <div class="kpi-stat-card w-100">
+      <div class="kpi-icon-box" style="background-color: var(--tint-rose-bg); color: var(--tint-rose-text);">
+        <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+      </div>
+      <div>
+        <div class="kpi-label">Total Kategori</div>
+        <div class="kpi-number">{{ rekap_kategori|length }}</div>
+        <div class="kpi-subtext">Klasifikasi Koleksi</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Grid Konten Utama (Left Table + Quick Access vs Right Notice Board & Progress) -->
+<div class="row g-4">
+  <!-- Kolom Kiri: Akses Cepat Petugas (Di Atas) + Koleksi Buku Terbaru -->
+  <div class="col-12 col-lg-7 col-xl-8">
+    
+    <!-- Quick Access Grid (Akses Cepat Petugas di Atas Koleksi Buku) -->
+    <div class="dash-card mb-4">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          <span>Akses Cepat Petugas</span>
+        </h5>
+      </div>
+      <div class="quick-access-grid">
+        <!-- Tambah Buku -->
+        <a href="{{ url_for('buku_tambah') }}" class="quick-action-item">
+          <div class="quick-action-icon" style="background-color: #eff6ff; color: #2563eb;">
+            <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </div>
+          <div class="quick-action-label">Tambah Buku</div>
+        </a>
+
+        <!-- Catat Peminjaman -->
+        <a href="{{ url_for('peminjaman_tambah') }}" class="quick-action-item">
+          <div class="quick-action-icon" style="background-color: #ecfdf5; color: #059669;">
+            <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+          </div>
+          <div class="quick-action-label">Pinjam Buku</div>
+        </a>
+
+        <!-- Import / Export Excel -->
+        <a href="{{ url_for('import_export') }}" class="quick-action-item">
+          <div class="quick-action-icon" style="background-color: #f5f3ff; color: #7c3aed;">
+            <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          </div>
+          <div class="quick-action-label">Import / Export</div>
+        </a>
+
+        <!-- Backup Database -->
+        <a href="{{ url_for('backup_page') }}" class="quick-action-item">
+          <div class="quick-action-icon" style="background-color: #fffbeb; color: #d97706;">
+            <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+          </div>
+          <div class="quick-action-label">Backup Data</div>
+        </a>
+      </div>
+    </div>
+
+    <!-- Koleksi Terbaru (Mirip Recent Results di Referensi) -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          <span>Koleksi Buku Terbaru</span>
+        </h5>
+        <a href="{{ url_for('buku_list') }}" class="dash-card-link">Lihat Semua Buku &rarr;</a>
+      </div>
+      <div class="p-0">
+        <div class="table-responsive">
+          <table class="table-dash">
+            <thead>
+              <tr>
+                <th>Kode</th>
+                <th>Judul Buku</th>
+                <th>Kategori</th>
+                <th>Rak</th>
+                <th class="text-center">Stok</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for b in buku_terbaru %}
+              <tr>
+                <td><span class="badge-code">{{ b.kode }}</span></td>
+                <td>
+                  <div class="fw-semibold text-dark">{{ b.judul }}</div>
+                  <div class="text-muted small">{{ b.pengarang or 'Pengarang -' }}</div>
+                </td>
+                <td><span class="badge-tag">{{ b.kategori_nama or 'Umum' }}</span></td>
+                <td><span class="small text-secondary">{{ b.rak or '-' }}</span></td>
+                <td class="text-center">
+                  <span class="badge {% if b.jumlah > 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} px-2 py-1 tabular-nums small">
+                    {{ b.jumlah }} eks
+                  </span>
+                </td>
+              </tr>
+              {% else %}
+              <tr>
+                <td colspan="5" class="text-center py-4 text-muted small">Belum ada koleksi buku yang tersimpan.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Kolom Kanan: Notice Board & Distribusi Kategori -->
+  <div class="col-12 col-lg-5 col-xl-4">
+    
+    <!-- Notice Board (Mirip Notice Board di Referensi) -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-warning" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span>Papan Pengumuman &amp; Sirkulasi</span>
+        </h5>
+        <a href="{{ url_for('peminjaman_list') }}" class="dash-card-link">Lihat Semua &rarr;</a>
+      </div>
+      <div class="p-0">
+        <ul class="notice-list">
+          {% if peminjaman_aktif %}
+            {% for p in peminjaman_aktif %}
+            <li class="notice-item">
+              <div class="notice-icon-box" style="background-color: {% if p.tgl_kembali < today %}#fef2f2; color: #dc2626;{% else %}#eff6ff; color: #2563eb;{% endif %}">
+                <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </div>
+              <div class="notice-content">
+                <div class="notice-title">{{ p.buku_judul }}</div>
+                <div class="notice-desc">Peminjam: <strong>{{ p.anggota_nama }}</strong> ({{ p.no_hp or 'Tanpa HP' }})</div>
+                <div class="notice-date d-flex align-items-center gap-1">
+                  {% if p.tgl_kembali < today %}
+                    <span class="badge bg-danger text-white" style="font-size: 0.65rem;">Terlambat</span>
+                  {% else %}
+                    <span>Tenggat: {{ p.tgl_kembali }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </li>
+            {% endfor %}
+          {% else %}
+            <li class="notice-item">
+              <div class="notice-icon-box" style="background-color: #ecfdf5; color: #059669;">
+                <svg class="icon-svg" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </div>
+              <div class="notice-content">
+                <div class="notice-title">Semua Sirkulasi Lancar</div>
+                <div class="notice-desc">Tidak ada peminjaman buku yang menunggak atau terlambat saat ini.</div>
+              </div>
+            </li>
+          {% endif %}
+
+          <!-- Pengingat Backup Standar -->
+          <li class="notice-item">
+            <div class="notice-icon-box" style="background-color: #fffbeb; color: #d97706;">
+              <svg class="icon-svg" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <div class="notice-content">
+              <div class="notice-title">Pengingat Pencadangan Rutin</div>
+              <div class="notice-desc">Amankan data mingguan ke Flashdisk luar untuk mencegah kehilangan berkas.</div>
+              <div class="notice-date">
+                <a href="{{ url_for('backup_page') }}" class="text-decoration-none text-warning-emphasis fw-bold">Cadangkan Sekarang &rarr;</a>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Distribusi Kategori (Mirip Performance Overview di Referensi) -->
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-secondary" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+          <span>Distribusi Kategori Buku</span>
+        </h5>
+      </div>
+      <div class="card-modern-body p-3">
+        {% if rekap_kategori %}
+          {% for k in rekap_kategori %}
+          {% set pct = (k.jumlah_buku / (total_judul if total_judul > 0 else 1) * 100)|round|int %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="small fw-semibold text-dark">{{ k.nama }}</span>
+              <span class="small text-muted tabular-nums">{{ k.jumlah_buku }} judul ({{ pct }}%)</span>
+            </div>
+            <div class="progress" style="height: 6px; background-color: #f1f5f9;">
+              <div class="progress-bar rounded" role="progressbar" 
+                   style="width: {{ pct }}%; background-color: {% if loop.index == 1 %}#2563eb{% elif loop.index == 2 %}#10b981{% elif loop.index == 3 %}#f59e0b{% elif loop.index == 4 %}#8b5cf6{% else %}#06b6d4{% endif %};" 
+                   aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-center py-3 text-muted small">Belum ada data kategori.</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

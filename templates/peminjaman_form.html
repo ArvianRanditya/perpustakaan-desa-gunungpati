@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Catat Peminjaman Buku{% endblock %}
+{% block page_title %}Catat Peminjaman{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h5 class="dash-card-title">
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+          <span>Catat Peminjaman Buku Baru</span>
+        </h5>
+        <a href="{{ url_for('peminjaman_list') }}" class="btn btn-secondary-white btn-sm">
+          &larr; Kembali
+        </a>
+      </div>
+      <div class="p-4">
+        <form method="POST">
+          
+          <!-- Pilih Buku -->
+          <div class="mb-3">
+            <label for="buku_id" class="form-label">Koleksi Buku yang Dipinjam <span class="text-danger">*</span></label>
+            <select name="buku_id" id="buku_id" class="form-select" required>
+              <option value="">Pilih Buku dari Koleksi</option>
+              {% for b in daftar_buku %}
+              <option value="{{ b.id }}">
+                [{{ b.kode }}] {{ b.judul }} (Stok: {{ b.jumlah }} eks)
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Pilih Anggota -->
+          <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label for="anggota_id" class="form-label mb-0">Anggota Peminjam <span class="text-danger">*</span></label>
+              <a href="{{ url_for('anggota_tambah') }}" class="small text-decoration-none fw-bold">+ Tambah Anggota Baru</a>
+            </div>
+            <select name="anggota_id" id="anggota_id" class="form-select" required>
+              <option value="">Pilih Anggota</option>
+              {% for a in daftar_anggota %}
+              <option value="{{ a.id }}">{{ a.nama }} ({{ a.no_hp or 'Tanpa Kontak' }})</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Tanggal Pinjam & Jatuh Tempo -->
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label for="tgl_pinjam" class="form-label">Tanggal Pinjam <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="tgl_pinjam" name="tgl_pinjam" value="{{ tgl_hari_ini }}" required>
+            </div>
+            <div class="col-6">
+              <label for="tgl_kembali" class="form-label">Batas Kembali <span class="text-danger">*</span></label>
+              <input type="date" class="form-control" id="tgl_kembali" name="tgl_kembali" required>
+            </div>
+          </div>
+
+          <!-- Catatan -->
+          <div class="mb-4">
+            <label for="catatan" class="form-label">Catatan Tambahan (Opsional)</label>
+            <textarea class="form-control" id="catatan" name="catatan" rows="2" placeholder="Contoh: Kondisi buku saat dipinjam"></textarea>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center">
+            <a href="{{ url_for('peminjaman_list') }}" class="btn btn-secondary-white">Batal</a>
+            <button type="submit" class="btn btn-primary-blue px-4">
+              <svg class="icon-svg" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline></svg>
+              <span>Simpan Peminjaman</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const tglPinjam = document.getElementById("tgl_pinjam");
+    const tglKembali = document.getElementById("tgl_kembali");
+    if (tglPinjam && tglKembali && !tglKembali.value) {
+      const d = new Date();
+      d.setDate(d.getDate() + 7);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      tglKembali.value = `${yyyy}-${mm}-${dd}`;
+    }
+  });
+</script>
+{% endblock %}

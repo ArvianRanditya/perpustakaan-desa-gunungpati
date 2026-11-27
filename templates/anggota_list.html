@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}Data Anggota Perpustakaan{% endblock %}
+{% block page_title %}Data Anggota{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h3 class="fw-bold text-dark mb-1">Data Anggota Perpustakaan</h3>
+    <p class="text-muted mb-0 small">Total anggota: <strong class="text-dark tabular-nums">{{ anggota|length }}</strong> orang terdaftar.</p>
+  </div>
+  <div>
+    <a href="{{ url_for('anggota_tambah') }}" class="btn btn-primary-blue shadow-sm">
+      <svg class="icon-svg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <span>Tambah Anggota</span>
+    </a>
+  </div>
+</div>
+
+<!-- Pencarian Anggota -->
+<div class="dash-card mb-4">
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('anggota_list') }}" class="row g-2 align-items-center">
+      <div class="col-12 col-md-10">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0 text-muted">
+            <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          </span>
+          <input type="text" name="q" value="{{ q }}" class="form-control border-start-0 ps-0" placeholder="Cari nama anggota, alamat RT/RW, atau nomor telepon...">
+        </div>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary-blue flex-fill justify-content-center">Cari</button>
+        {% if q %}
+        <a href="{{ url_for('anggota_list') }}" class="btn btn-secondary-white">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tabel Anggota -->
+<div class="dash-card">
+  <div class="p-0">
+    <div class="table-responsive">
+      <table class="table-dash">
+        <thead>
+          <tr>
+            <th style="width: 50px;" class="text-center">No</th>
+            <th>Nama Lengkap</th>
+            <th>Alamat Domisili</th>
+            <th>Nomor Telepon</th>
+            <th class="text-end pe-4" style="width: 140px;">Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in anggota %}
+          <tr>
+            <td class="text-center text-muted small tabular-nums">{{ loop.index }}</td>
+            <td class="fw-semibold text-dark">{{ a.nama }}</td>
+            <td class="text-secondary">{{ a.alamat or '-' }}</td>
+            <td>
+              {% if a.no_hp %}
+              <span class="badge-code">{{ a.no_hp }}</span>
+              {% else %}
+              <span class="text-subtle">-</span>
+              {% endif %}
+            </td>
+            <td class="text-end pe-4">
+              <div class="btn-group btn-group-sm">
+                <!-- Tombol Edit Pop-up Modal -->
+                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2" data-bs-toggle="modal" data-bs-target="#modalEditAnggota{{ a.id }}" title="Edit Anggota">
+                  <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                  <span>Edit</span>
+                </button>
+
+                <!-- Tombol Hapus -->
+                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2 text-danger" data-bs-toggle="modal" data-bs-target="#modalHapusAnggota{{ a.id }}" title="Hapus">
+                  <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
+              </div>
+
+              <!-- Modal Edit Anggota (Pop-up) -->
+              <div class="modal fade" id="modalEditAnggota{{ a.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content border-0 shadow-lg text-start">
+                    <form method="POST" action="{{ url_for('anggota_edit', id=a.id) }}">
+                      <div class="modal-header border-bottom">
+                        <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
+                          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                          <span>Edit Data Anggota: {{ a.nama }}</span>
+                        </h6>
+                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                      </div>
+
+                      <div class="modal-body p-4">
+                        <div class="mb-3">
+                          <label class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                          <input type="text" class="form-control" name="nama" value="{{ a.nama }}" required>
+                        </div>
+                        <div class="mb-3">
+                          <label class="form-label">Alamat Domisili (RT/RW / Dusun)</label>
+                          <textarea class="form-control" name="alamat" rows="2">{{ a.alamat or '' }}</textarea>
+                        </div>
+                        <div class="mb-2">
+                          <label class="form-label">Nomor Telepon / WhatsApp</label>
+                          <input type="tel" class="form-control" name="no_hp" value="{{ a.no_hp or '' }}">
+                        </div>
+                      </div>
+
+                      <div class="modal-footer border-top bg-light bg-opacity-50">
+                        <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary-blue btn-sm px-3">
+                          <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                          <span>Simpan Perubahan</span>
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Modal Hapus Anggota -->
+              <div class="modal fade" id="modalHapusAnggota{{ a.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                  <div class="modal-content border-0 shadow-lg text-start">
+                    <div class="modal-header border-bottom">
+                      <h6 class="modal-title fw-bold text-danger d-flex align-items-center gap-2">
+                        <svg class="icon-svg text-danger" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <span>Hapus Anggota</span>
+                      </h6>
+                      <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                      <p class="small text-muted mb-0">Apakah Anda yakin ingin menghapus data anggota <strong>{{ a.nama }}</strong>?</p>
+                    </div>
+                    <div class="modal-footer border-top bg-light bg-opacity-50">
+                      <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+                      <form method="POST" action="{{ url_for('anggota_hapus', id=a.id) }}">
+                        <button type="submit" class="btn btn-danger btn-sm fw-semibold">Ya, Hapus</button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" class="text-center py-4 text-muted small">
+              Belum ada data anggota yang terdaftar.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if request.args.get('edit_id') %}
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    var modalEl = document.getElementById("modalEditAnggota{{ request.args.get('edit_id') }}");
+    if (modalEl) {
+      var modal = new bootstrap.Modal(modalEl);
+      modal.show();
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

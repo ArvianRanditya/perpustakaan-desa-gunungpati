@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cetak Label Rak Koleksi - Perpustakaan Gunungpati</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+  <style>
+    body {
+      background-color: #f8fafc;
+    }
+    .label-box {
+      border: 1.5px dashed #334155;
+      background: #ffffff;
+      padding: 12px;
+      page-break-inside: avoid;
+      text-align: center;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-radius: 4px;
+    }
+    .instansi-header {
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      border-bottom: 1.5px solid #0f172a;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      color: #0f172a;
+    }
+    .kode-buku {
+      font-size: 17px;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.5px;
+      color: #0f172a;
+      margin: 2px 0;
+    }
+    .call-number {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #1e293b;
+    }
+    .judul-singkat {
+      font-size: 10px;
+      max-height: 28px;
+      overflow: hidden;
+      margin-top: 5px;
+      color: #334155;
+    }
+    .footer-rak {
+      border-top: 1px solid #0f172a;
+      font-size: 9px;
+      font-weight: 600;
+      padding-top: 4px;
+      margin-top: 6px;
+      color: #0f172a;
+    }
+    @media print {
+      body {
+        background: transparent !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+    }
+  </style>
+</head>
+<body class="p-4">
+
+  <div class="container no-print mb-4">
+    <div class="card-modern p-3 shadow-sm d-flex flex-row justify-content-between align-items-center">
+      <div>
+        <h5 class="fw-bold mb-1 text-dark">Pratinjau Label Punggung Buku</h5>
+        <p class="text-muted small mb-0">Total label: <strong class="text-dark tabular-nums">{{ daftar_buku|length }}</strong> buku siap dicetak.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <button onclick="window.print()" class="btn btn-primary-modern shadow-sm px-3">
+          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+          <span>Cetak Label Sekarang</span>
+        </button>
+        <button onclick="window.close()" class="btn btn-secondary-modern">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3 print-grid">
+      {% for b in daftar_buku %}
+      <div class="col">
+        <div class="label-box">
+          <div class="instansi-header">
+            PERPUSTAKAAN KEL. GUNUNGPATI
+          </div>
+          
+          <div class="kode-buku">
+            {{ b.kode }}
+          </div>
+
+          <div class="call-number text-uppercase">
+            <div>{{ b.pengarang[:3] if b.pengarang else '---' }}</div>
+            <div>{{ b.judul[0] if b.judul else '-' }}</div>
+            <div>{{ b.tahun or '' }}</div>
+          </div>
+
+          <div class="judul-singkat text-truncate" title="{{ b.judul }}">
+            {{ b.judul }}
+          </div>
+
+          <div class="footer-rak d-flex justify-content-between">
+            <span>{{ b.kategori_nama or 'Umum' }}</span>
+            <span>Rak: {{ b.rak or '-' }}</span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+</body>
+</html>

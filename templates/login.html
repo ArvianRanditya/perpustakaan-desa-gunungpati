@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Masuk Petugas{% endblock %}
+
+{% block auth_content %}
+<div class="row justify-content-center align-items-center" style="min-height: 85vh;">
+  <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+    
+    <!-- Alert Notifikasi Flash Rapi di atas Card -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show border-0 shadow-sm d-flex align-items-center justify-content-between p-3 mb-3 rounded-3" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <svg class="icon-svg icon-svg-md" viewBox="0 0 24 24">
+                {% if category == 'success' %}
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>
+                {% else %}
+                <circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line>
+                {% endif %}
+              </svg>
+              <span>{{ message }}</span>
+            </div>
+            <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Tutup"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <div class="card border-0 shadow-lg rounded-4 overflow-hidden" style="background: #ffffff;">
+      <div class="p-4 p-md-5">
+        
+        <div class="text-center mb-4">
+          <div class="d-inline-flex p-3 rounded-4 mb-3" style="background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);">
+            <svg class="icon-svg icon-svg-lg text-white" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          </div>
+          <h4 class="fw-bold mb-1 text-dark">SIPERPUS</h4>
+          <p class="text-muted small mb-0">Perpustakaan Kelurahan Gunungpati</p>
+        </div>
+
+        <form method="POST" action="{{ url_for('login') }}">
+          <div class="mb-3">
+            <label for="username" class="form-label small fw-semibold text-dark">Nama Pengguna (Username)</label>
+            <input type="text" class="form-control form-control-lg fs-6 rounded-3" id="username" name="username" placeholder="Masukkan username" required autofocus>
+          </div>
+
+          <div class="mb-4">
+            <label for="password" class="form-label small fw-semibold text-dark">Kata Sandi (Password)</label>
+            <input type="password" class="form-control form-control-lg fs-6 rounded-3" id="password" name="password" placeholder="Masukkan kata sandi" required>
+          </div>
+
+          <button type="submit" class="btn btn-primary-blue btn-lg w-100 fw-bold justify-content-center py-2 rounded-3 shadow-sm">
+            <span>Masuk ke Aplikasi</span>
+            <svg class="icon-svg" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
