@@ -1,0 +1,50 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Perpustakaan-Gunungpati.exe
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Jalankan unit test
+        run: |
+          python test_app.py
+
+      - name: Build file .exe dengan PyInstaller
+        shell: cmd
+        run: |
+          pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
+
+      - name: Siapkan paket folder aplikasi Windows
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release_win\data", "release_win\backup" | Out-Null
+          Copy-Item "dist\Perpustakaan-Gunungpati.exe" "release_win\"
+          Copy-Item "PANDUAN_PETUGAS.md" "release_win\"
+          New-Item -ItemType File -Force -Path "release_win\data\.gitkeep", "release_win\backup\.gitkeep" | Out-Null
+          Get-Item "release_win\Perpustakaan-Gunungpati.exe" | Select-Object Name, Length
+
+      - name: Upload artifact Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Perpustakaan-Gunungpati-Windows
+          path: release_win/
+          retention-days: 30
