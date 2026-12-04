@@ -6,10 +6,10 @@ cd /d "%~dp0"
 echo Menyiapkan dependensi dan PyInstaller...
 IF EXIST venv\Scripts\pip.exe (
     venv\Scripts\pip.exe install -r requirements.txt pyinstaller
-    venv\Scripts\pyinstaller.exe --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
+    venv\Scripts\pyinstaller.exe --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 ) ELSE (
     pip install -r requirements.txt pyinstaller
-    pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
+    pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 )
 
 IF NOT EXIST dist\data mkdir dist\data

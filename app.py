@@ -803,25 +803,60 @@ def backup_upload_restore():
 PORT = int(os.environ.get("PORT", 5050))
 
 
-def start_browser():
-    webbrowser.open(f"http://127.0.0.1:{PORT}")
+def start_browser(port):
+    webbrowser.open(f"http://127.0.0.1:{port}")
 
 
-def is_port_in_use(port):
+def find_available_port(preferred_port):
+    """Gunakan preferred_port jika tersedia, atau cari port bebas otomatis."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        return sock.connect_ex(("127.0.0.1", port)) == 0
+        if sock.connect_ex(("127.0.0.1", preferred_port)) != 0:
+            return preferred_port
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
-if __name__ == "__main__":
-    if is_port_in_use(PORT):
-        # Jika aplikasi sudah berjalan di latar belakang, langsung buka tab browser
-        start_browser()
-        sys.exit(0)
-
+def run_web_mode():
     print("\n" + "="*60)
-    print(" SIPERPUS - PERPUSTAKAAN KELURAHAN GUNUNGPATI ")
+    print(" SIPERPUS - PERPUSTAKAAN KELURAHAN GUNUNGPATI (Mode Web) ")
     print(f" Aplikasi berjalan di: http://127.0.0.1:{PORT}")
     print(" Tekan CTRL+C di terminal ini untuk mematikan aplikasi.")
     print("="*60 + "\n")
-    threading.Timer(1.2, start_browser).start()
+    threading.Timer(1.2, start_browser, args=(PORT,)).start()
     app.run(host="127.0.0.1", port=PORT, debug=False)
+
+
+def run_desktop_mode():
+    import webview
+    from werkzeug.serving import make_server
+
+    server_port = find_available_port(PORT)
+    server = make_server("127.0.0.1", server_port, app, threaded=True)
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    webview.create_window(
+        title="SIPERPUS - Perpustakaan Kelurahan Gunungpati",
+        url=f"http://127.0.0.1:{server_port}",
+        width=1280,
+        height=820,
+        min_size=(960, 640),
+        text_select=True,
+    )
+    try:
+        webview.start(private_mode=False)
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    use_web = "--web" in sys.argv or os.environ.get("SIPERPUS_MODE") == "web"
+    if use_web:
+        run_web_mode()
+    else:
+        try:
+            run_desktop_mode()
+        except ImportError:
+            run_web_mode()

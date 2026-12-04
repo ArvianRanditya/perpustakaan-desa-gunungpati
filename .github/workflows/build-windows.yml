@@ -31,7 +31,7 @@ jobs:
       - name: Build file .exe dengan PyInstaller
         shell: cmd
         run: |
-          pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
+          pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 
       - name: Siapkan paket folder aplikasi Windows
         shell: pwsh
