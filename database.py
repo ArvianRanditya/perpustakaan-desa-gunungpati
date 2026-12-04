@@ -1,10 +1,16 @@
 import os
+import sys
 import sqlite3
 import shutil
 from datetime import datetime
 from werkzeug.security import generate_password_hash
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False):
+    # Saat dijalankan sebagai .exe (PyInstaller), simpan data & backup di sebelah file .exe
+    BASE_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 BACKUP_DIR = os.path.join(BASE_DIR, "backup")
 DB_PATH = os.path.join(DATA_DIR, "perpustakaan.db")

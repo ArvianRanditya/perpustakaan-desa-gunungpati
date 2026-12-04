@@ -3,18 +3,21 @@ REM Script Membungkus Aplikasi Jadi .EXE dengan PyInstaller (Windows)
 title Build EXE Perpustakaan Gunungpati
 cd /d "%~dp0"
 
-echo Menginstall PyInstaller...
+echo Menyiapkan dependensi dan PyInstaller...
 IF EXIST venv\Scripts\pip.exe (
-    venv\Scripts\pip.exe install pyinstaller
-    venv\Scripts\pyinstaller.exe --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" app.py
+    venv\Scripts\pip.exe install -r requirements.txt pyinstaller
+    venv\Scripts\pyinstaller.exe --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
 ) ELSE (
-    pip install pyinstaller
-    pyinstaller --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" app.py
+    pip install -r requirements.txt pyinstaller
+    pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl app.py
 )
+
+IF NOT EXIST dist\data mkdir dist\data
+IF NOT EXIST dist\backup mkdir dist\backup
 
 echo.
 echo ======================================================================
 echo Build selesai! File EXE tersimpan di folder 'dist\Perpustakaan-Gunungpati.exe'
-echo Salin file tersebut ke folder kerja bersama folder 'data\' dan 'backup\'.
+echo Pastikan folder 'data\' dan 'backup\' tetap berada di sebelah file .exe.
 echo ======================================================================
 pause

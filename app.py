@@ -1,4 +1,6 @@
 import os
+import sys
+import socket
 import sqlite3
 import shutil
 import threading
@@ -23,7 +25,21 @@ import database
 from database import create_backup, list_backups, restore_backup, BACKUP_DIR, DB_PATH
 import excel_utils
 
-app = Flask(__name__)
+# Hindari error write pada stdout/stderr None saat mode --noconsole PyInstaller Windows
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w")
+
+if getattr(sys, "frozen", False):
+    _resource_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+    app = Flask(
+        __name__,
+        template_folder=os.path.join(_resource_dir, "templates"),
+        static_folder=os.path.join(_resource_dir, "static"),
+    )
+else:
+    app = Flask(__name__)
 # Secret key statis & aman untuk session lokal
 app.secret_key = os.environ.get("SECRET_KEY", "perpustakaan-desa-gunungpati-rahasia-kkn-2026")
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -791,7 +807,17 @@ def start_browser():
     webbrowser.open(f"http://127.0.0.1:{PORT}")
 
 
+def is_port_in_use(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+
+
 if __name__ == "__main__":
+    if is_port_in_use(PORT):
+        # Jika aplikasi sudah berjalan di latar belakang, langsung buka tab browser
+        start_browser()
+        sys.exit(0)
+
     print("\n" + "="*60)
     print(" SIPERPUS - PERPUSTAKAAN KELURAHAN GUNUNGPATI ")
     print(f" Aplikasi berjalan di: http://127.0.0.1:{PORT}")
