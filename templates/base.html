@@ -35,7 +35,6 @@ catch(e) {}
       <div class="sidebar-brand-card">
         <div class="sidebar-brand-logo">
           <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Kota Semarang" title="Kota Semarang">
-          <img src="{{ url_for('static', filename='img/logo-unwahas.png') }}" alt="UNWAHAS" title="Universitas Wahid Hasyim">
           <img src="{{ url_for('static', filename='img/logo-kkn.png') }}" alt="KKN Kelompok 2" title="KKN Tematik 38 Kelompok 2 Gunungpati">
         </div>
         <div class="sidebar-brand-title">SIPERPUS</div>
@@ -251,7 +250,6 @@ catch(e) {}
           <div class="d-flex align-items-center gap-2 flex-wrap justify-content-center justify-content-md-start">
             <span class="footer-logos">
               <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Kota Semarang">
-              <img src="{{ url_for('static', filename='img/logo-unwahas.png') }}" alt="UNWAHAS">
               <img src="{{ url_for('static', filename='img/logo-kkn.png') }}" alt="KKN Kelompok 2">
             </span>
             <span>&copy; 2026 <strong>Perpustakaan Kelurahan Gunungpati</strong> &bull; KKN Tematik 38 UNWAHAS Kelompok 2</span>
@@ -281,7 +279,7 @@ catch(e) {}
       const backdrop = document.getElementById("sidebarBackdrop");
       const wrapper = document.getElementById("appWrapper");
 
-      // Aktifkan animasi transisi se telah frame pertama selesai digambar
+      // Aktifkan animasi transisi setelah frame pertama selesai digambar
       requestAnimationFrame(function() {
         requestAnimationFrame(function() {
           if (wrapper) wrapper.classList.remove("no-transition");
@@ -298,10 +296,10 @@ catch(e) {}
               localStorage.setItem("siperpus_sidebar_collapsed", isCollapsed ? "true" : "false");
             }
           } else {
-            // Mobile: buka / tutup drawe r dengan backdrop
+            // Mobile: buka / tutup drawer dengan backdrop
             if (sidebar && backdrop) {
               sidebar.classList.toggle("show");
-              bacrop.st.toggle("show");
+              backdrop.classList.toggle("show");
             }
           }
         });

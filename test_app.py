@@ -1,5 +1,6 @@
 import io
 import os
+import tempfile
 import unittest
 import uuid
 import openpyxl
@@ -11,6 +12,39 @@ import database
 
 
 class PerpustakaanAppTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmpdir = tempfile.TemporaryDirectory()
+        cls._orig_paths = (
+            database.DATA_DIR,
+            database.BACKUP_DIR,
+            database.DB_PATH,
+            app.BACKUP_DIR,
+            app.DB_PATH,
+        )
+        data_dir = os.path.join(cls._tmpdir.name, "data")
+        backup_dir = os.path.join(cls._tmpdir.name, "backup")
+        db_path = os.path.join(data_dir, "perpustakaan.db")
+        os.makedirs(data_dir, exist_ok=True)
+        os.makedirs(backup_dir, exist_ok=True)
+
+        database.DATA_DIR = data_dir
+        database.BACKUP_DIR = backup_dir
+        database.DB_PATH = db_path
+        app.BACKUP_DIR = backup_dir
+        app.DB_PATH = db_path
+
+    @classmethod
+    def tearDownClass(cls):
+        (
+            database.DATA_DIR,
+            database.BACKUP_DIR,
+            database.DB_PATH,
+            app.BACKUP_DIR,
+            app.DB_PATH,
+        ) = cls._orig_paths
+        cls._tmpdir.cleanup()
+
     def setUp(self):
         app.app.config["TESTING"] = True
         app.app.config["WTF_CSRF_ENABLED"] = False

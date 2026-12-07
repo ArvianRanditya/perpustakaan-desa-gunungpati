@@ -168,9 +168,12 @@ def list_backups():
                 files.append({
                     "filename": f,
                     "size_kb": round(stat.st_size / 1024, 2),
-                    "created_at": datetime.fromtimestamp(stat.st_mtime).strftime("%d-%m-%Y %H:%M:%S")
+                    "created_at": datetime.fromtimestamp(stat.st_mtime).strftime("%d-%m-%Y %H:%M:%S"),
+                    "_mtime": stat.st_mtime
                 })
-    files.sort(key=lambda x: x["created_at"], reverse=True)
+    files.sort(key=lambda x: x["_mtime"], reverse=True)
+    for item in files:
+        item.pop("_mtime", None)
     return files
 
 
