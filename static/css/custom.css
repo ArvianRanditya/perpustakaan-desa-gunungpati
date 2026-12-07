@@ -152,14 +152,54 @@ body {
 }
 
 .sidebar-brand-logo {
-  width: 44px;
-  height: 44px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 8px;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 6px 12px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+}
+
+.sidebar-brand-logo img {
+  height: 28px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.login-logos-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 18px;
+  background-color: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+
+.login-logos-bar img {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.footer-logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-logos img {
+  height: 20px;
+  width: auto;
+  object-fit: contain;
+  display: block;
 }
 
 .sidebar-brand-title {

@@ -7,6 +7,7 @@
   <title>{% block title %}Aplikasi Perpustakaan{% endblock %} - Kelurahan Gunungpati</title>
 
   <!-- Asset Lokal (100% Offline Tanpa CDN) -->
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo-semarang.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
   {% block extra_head %}{% endblock %}
@@ -33,10 +34,9 @@ catch(e) {}
       <!-- Brand Card di Sidebar Atas -->
       <div class="sidebar-brand-card">
         <div class="sidebar-brand-logo">
-          <svg class="icon-svg icon-svg-lg text-white" viewBox="0 0 24 24">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
+          <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Kota Semarang" title="Kota Semarang">
+          <img src="{{ url_for('static', filename='img/logo-unwahas.png') }}" alt="UNWAHAS" title="Universitas Wahid Hasyim">
+          <img src="{{ url_for('static', filename='img/logo-kkn.png') }}" alt="KKN Kelompok 2" title="KKN Tematik 38 Kelompok 2 Gunungpati">
         </div>
         <div class="sidebar-brand-title">SIPERPUS</div>
         <div class="sidebar-brand-subtitle">Perpustakaan Kel. Gunungpati</div>
@@ -248,8 +248,13 @@ catch(e) {}
       <!-- Footer -->
       <footer class="bg-white border-top py-3 px-4 mt-auto no-print">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-center small text-muted gap-2">
-          <div>
-            &copy; 2026 <strong>Perpustakaan Kelurahan Gunungpati</strong> &bull; Program KKN
+          <div class="d-flex align-items-center gap-2 flex-wrap justify-content-center justify-content-md-start">
+            <span class="footer-logos">
+              <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Kota Semarang">
+              <img src="{{ url_for('static', filename='img/logo-unwahas.png') }}" alt="UNWAHAS">
+              <img src="{{ url_for('static', filename='img/logo-kkn.png') }}" alt="KKN Kelompok 2">
+            </span>
+            <span>&copy; 2026 <strong>Perpustakaan Kelurahan Gunungpati</strong> &bull; KKN Tematik 38 UNWAHAS Kelompok 2</span>
           </div>
           <div>
             Sistem Database Lokal SQLite3 &bull; Mandiri &amp; 100% Offline
@@ -262,20 +267,6 @@ catch(e) {}
   {% else %}
   <!-- Fallback jika belum login (Auth View) -->
   <main class="container py-4">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-    {% if messages %}
-    {% for category, message in messages %}
-    <div
-      class="alert alert-{{ category }} alert-dismissible fade show border-0 shadow-sm d-flex align-items-center justify-content-between p-3 mb-3 rounded-3"
-      role="alert">
-      <div class="d-flex align-items-center gap-2">
-        <span>{{ message }}</span>
-      </div>
-      <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Tutup"></button>
-    </div>
-    {% endfor %}
-    {% endif %}
-    {% endwith %}
     {% block auth_content %}{% endblock %}
   </main>
   {% endif %}
