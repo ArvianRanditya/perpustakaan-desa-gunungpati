@@ -858,5 +858,14 @@ if __name__ == "__main__":
     else:
         try:
             run_desktop_mode()
-        except ImportError:
+        except Exception as exc:
+            # Jika webview tidak terpasang atau WebView2 belum tersedia di Windows,
+            # catat pesan diagnostik dan fallback ke mode browser agar aplikasi tetap jalan.
+            try:
+                log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
+                with open(log_path, "a", encoding="utf-8") as f:
+                    f.write(f"[{datetime.now().isoformat()}] Desktop mode fallback: {type(exc).__name__}: {exc}\n")
+            except Exception:
+                pass
+            print(f"Info: Membuka mode web browser ({type(exc).__name__}: {exc})")
             run_web_mode()

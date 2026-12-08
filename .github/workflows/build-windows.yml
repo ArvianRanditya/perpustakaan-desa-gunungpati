@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     name: Build Perpustakaan-Gunungpati.exe
@@ -33,14 +36,15 @@ jobs:
         run: |
           pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 
-      - name: Siapkan paket folder aplikasi Windows
+      - name: Siapkan paket folder aplikasi Windows & arsip ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "release_win\data", "release_win\backup" | Out-Null
           Copy-Item "dist\Perpustakaan-Gunungpati.exe" "release_win\"
           Copy-Item "PANDUAN_PETUGAS.md" "release_win\"
           New-Item -ItemType File -Force -Path "release_win\data\.gitkeep", "release_win\backup\.gitkeep" | Out-Null
-          Get-Item "release_win\Perpustakaan-Gunungpati.exe" | Select-Object Name, Length
+          Compress-Archive -Path "release_win\*" -DestinationPath "Perpustakaan-Gunungpati-Windows.zip" -Force
+          Get-Item "release_win\Perpustakaan-Gunungpati.exe", "Perpustakaan-Gunungpati-Windows.zip" | Select-Object Name, Length
 
       - name: Upload artifact Windows EXE
         uses: actions/upload-artifact@v4
@@ -48,3 +52,18 @@ jobs:
           name: Perpustakaan-Gunungpati-Windows
           path: release_win/
           retention-days: 30
+
+      - name: Publikasikan ke GitHub Release terbaru
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v1.0.0"
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" --clobber
+          } else {
+            gh release create $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" `
+              --title "SIPERPUS Gunungpati v1.0.0 (Windows)" `
+              --notes "Paket aplikasi desktop Windows siap pakai (tidak perlu install Python). Ekstrak Perpustakaan-Gunungpati-Windows.zip lalu jalankan Perpustakaan-Gunungpati.exe, atau unduh langsung file Perpustakaan-Gunungpati.exe."
+          }
