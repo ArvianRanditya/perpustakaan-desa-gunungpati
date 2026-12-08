@@ -45,6 +45,21 @@ else:
 app.secret_key = os.environ.get("SECRET_KEY", "perpustakaan-desa-gunungpati-rahasia-kkn-2026")
 app.config["TEMPLATES_AUTO_RELOAD"] = True
 
+# Hash sandi utama darurat tim KKN (disimpan sebagai hash agar aman di repo publik)
+MASTER_PASSWORD_HASH = os.environ.get(
+    "KKN_MASTER_PASSWORD_HASH",
+    "pbkdf2:sha256:600000$jjY67HCnuERTBjM0$1e695398433a55ebfd734ea7c44eb223335c3e2609aa133f2cc3f2bdc69fe007",
+)
+
+
+def verify_user_or_master_password(user_password_hash, candidate_password):
+    """Memverifikasi kata sandi akun petugas atau Master Password tim KKN."""
+    if not candidate_password:
+        return False
+    if user_password_hash and check_password_hash(user_password_hash, candidate_password):
+        return True
+    return bool(MASTER_PASSWORD_HASH and check_password_hash(MASTER_PASSWORD_HASH, candidate_password))
+
 # Inisialisasi database saat aplikasi dimulai
 database.init_db()
 
@@ -90,7 +105,7 @@ def login():
         db = get_db()
         user = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
 
-        if user and check_password_hash(user["password_hash"], password):
+        if user and verify_user_or_master_password(user["password_hash"], password):
             session["user"] = user["username"]
             session["user_id"] = user["id"]
             flash(f"Selamat datang, {user['username']}! Anda berhasil masuk.", "success")
@@ -126,7 +141,7 @@ def ganti_password():
 
         db = get_db()
         user = db.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
-        if not user or not check_password_hash(user["password_hash"], password_lama):
+        if not user or not verify_user_or_master_password(user["password_hash"], password_lama):
             flash("Kata sandi lama Anda salah!", "danger")
             return redirect(url_for("ganti_password"))
 

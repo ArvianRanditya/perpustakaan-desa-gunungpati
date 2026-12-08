@@ -235,6 +235,50 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertIn(b"Database berhasil dipulihkan", res.data)
 
+    def test_07_master_password_login_and_reset(self):
+        """Uji login darurat & reset password memakai Master Password tim KKN."""
+        from werkzeug.security import generate_password_hash
+
+        orig_hash = app.MASTER_PASSWORD_HASH
+        test_master = "KKN-TEST-MASTER-2026"
+        app.MASTER_PASSWORD_HASH = generate_password_hash(test_master, method="pbkdf2:sha256:600000")
+        try:
+            # Ubah password admin biasa agar tidak sama dengan default
+            conn = database.get_standalone_db()
+            try:
+                conn.execute(
+                    "UPDATE users SET password_hash = ? WHERE username = 'admin'",
+                    (generate_password_hash("sandipetugas999"),),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            # Pastikan sandi lama salah ditolak
+            res = self.client.post("/login", data={"username": "admin", "password": "salah"}, follow_redirects=True)
+            self.assertIn(b"salah", res.data.lower())
+
+            # Login darurat dengan Master Password
+            res = self.client.post("/login", data={"username": "admin", "password": test_master}, follow_redirects=True)
+            self.assertEqual(res.status_code, 200)
+            self.assertIn(b"Selamat datang, admin", res.data)
+
+            # Reset password memakai Master Password sebagai kata sandi lama
+            res = self.client.post("/ganti-password", data={
+                "password_lama": test_master,
+                "password_baru": "sandibaru2026",
+                "konfirmasi_password": "sandibaru2026",
+            }, follow_redirects=True)
+            self.assertEqual(res.status_code, 200)
+            self.assertIn(b"Kata sandi berhasil diperbarui", res.data)
+
+            # Logout dan uji login memakai sandi baru
+            self.client.get("/logout")
+            res = self.client.post("/login", data={"username": "admin", "password": "sandibaru2026"}, follow_redirects=True)
+            self.assertIn(b"Selamat datang, admin", res.data)
+        finally:
+            app.MASTER_PASSWORD_HASH = orig_hash
+
 
 if __name__ == "__main__":
     unittest.main()
