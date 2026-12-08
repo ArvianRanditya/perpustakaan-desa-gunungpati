@@ -4,6 +4,7 @@ import socket
 import sqlite3
 import shutil
 import threading
+import traceback
 import webbrowser
 from datetime import datetime, date
 from functools import wraps
@@ -864,7 +865,7 @@ if __name__ == "__main__":
             try:
                 log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
                 with open(log_path, "a", encoding="utf-8") as f:
-                    f.write(f"[{datetime.now().isoformat()}] Desktop mode fallback: {type(exc).__name__}: {exc}\n")
+                    f.write(f"[{datetime.now().isoformat()}] Desktop mode fallback:\n{traceback.format_exc()}\n")
             except Exception:
                 pass
             print(f"Info: Membuka mode web browser ({type(exc).__name__}: {exc})")

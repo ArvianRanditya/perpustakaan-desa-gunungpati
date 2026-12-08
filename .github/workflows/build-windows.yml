@@ -36,6 +36,24 @@ jobs:
         run: |
           pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 
+      - name: Uji jalankan .exe dan cek log desktop mode
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "smoke_win\data", "smoke_win\backup" | Out-Null
+          Copy-Item "dist\Perpustakaan-Gunungpati.exe" "smoke_win\"
+          $proc = Start-Process -FilePath "$PWD\smoke_win\Perpustakaan-Gunungpati.exe" -WorkingDirectory "$PWD\smoke_win" -PassThru
+          Start-Sleep -Seconds 6
+          if (Test-Path "$PWD\smoke_win\data\desktop_error.log") {
+            Write-Host "::warning::Desktop mode fallback terdeteksi!"
+            Get-Content "$PWD\smoke_win\data\desktop_error.log"
+          } else {
+            Write-Host "Tidak ada desktop_error.log (pywebview berjalan normal atau masih memuat)."
+          }
+          if (-not $proc.HasExited) {
+            Stop-Process -Id $proc.Id -Force
+          }
+          Remove-Item -Recurse -Force "smoke_win"
+
       - name: Siapkan paket folder aplikasi Windows & arsip ZIP
         shell: pwsh
         run: |
