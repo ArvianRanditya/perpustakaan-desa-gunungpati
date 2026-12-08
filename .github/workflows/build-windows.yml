@@ -41,18 +41,23 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "smoke_win\data", "smoke_win\backup" | Out-Null
           Copy-Item "dist\Perpustakaan-Gunungpati.exe" "smoke_win\"
-          $proc = Start-Process -FilePath "$PWD\smoke_win\Perpustakaan-Gunungpati.exe" -WorkingDirectory "$PWD\smoke_win" -PassThru
-          Start-Sleep -Seconds 6
+          Start-Process -FilePath "$PWD\smoke_win\Perpustakaan-Gunungpati.exe" -WorkingDirectory "$PWD\smoke_win"
+          Start-Sleep -Seconds 12
+          $procs = Get-Process -Name "Perpustakaan-Gunungpati" -ErrorAction SilentlyContinue
+          if ($procs) {
+            $procs | Select-Object Id, ProcessName, MainWindowTitle | Format-Table -AutoSize
+          } else {
+            Write-Host "Proses Perpustakaan-Gunungpati sudah berhenti."
+          }
           if (Test-Path "$PWD\smoke_win\data\desktop_error.log") {
             Write-Host "::warning::Desktop mode fallback terdeteksi!"
             Get-Content "$PWD\smoke_win\data\desktop_error.log"
           } else {
-            Write-Host "Tidak ada desktop_error.log (pywebview berjalan normal atau masih memuat)."
+            Write-Host "Tidak ada desktop_error.log (mode desktop pywebview berjalan normal)."
           }
-          if (-not $proc.HasExited) {
-            Stop-Process -Id $proc.Id -Force
-          }
-          Remove-Item -Recurse -Force "smoke_win"
+          Get-Process -Name "Perpustakaan-Gunungpati" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 2
+          Remove-Item -Recurse -Force "smoke_win" -ErrorAction SilentlyContinue
 
       - name: Siapkan paket folder aplikasi Windows & arsip ZIP
         shell: pwsh
