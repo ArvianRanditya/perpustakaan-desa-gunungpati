@@ -216,10 +216,38 @@ def list_backups():
     return files
 
 
+def is_valid_siperpus_db(db_file_path):
+    """Memastikan file .db benar-benar SQLite3 valid dengan tabel inti SIPERPUS."""
+    try:
+        with open(db_file_path, "rb") as f:
+            if f.read(16) != b"SQLite format 3\x00":
+                return False
+        conn = sqlite3.connect(db_file_path)
+        try:
+            tables = {
+                row[0]
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            }
+            return {"users", "kategori", "buku", "anggota", "peminjaman"}.issubset(tables)
+        finally:
+            conn.close()
+    except Exception:
+        return False
+
+
+def resolve_safe_backup_path(filename, backup_dir=None):
+    """Memvalidasi nama berkas backup agar aman dari path traversal."""
+    safe_name = os.path.basename(filename or "")
+    if not safe_name or safe_name != filename or not safe_name.endswith(".db"):
+        return None
+    target_dir = backup_dir if backup_dir is not None else BACKUP_DIR
+    return os.path.join(target_dir, safe_name)
+
+
 def restore_backup(filename):
-    """Mengembalikan database dari salah satu file di folder backup."""
-    src = os.path.join(BACKUP_DIR, filename)
-    if os.path.exists(src):
+    """Mengembalikan database dari salah satu file valid di folder backup."""
+    src = resolve_safe_backup_path(filename)
+    if src and os.path.exists(src):
         # Buat cadangan database terkini dulu sebelum ditimpa
         create_backup()
         shutil.copy2(src, DB_PATH)

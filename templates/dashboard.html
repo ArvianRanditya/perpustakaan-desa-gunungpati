@@ -7,16 +7,16 @@
 <!-- 1. Welcome Hero Banner (Mirip Header di Referensi) -->
 <div class="welcome-hero-card">
   <div>
-    <h3 class="welcome-title">
+    <h1 class="welcome-title">
       Selamat Datang, {{ session.get('user') }}! 👋
-    </h3>
+    </h1>
     <p class="welcome-subtitle">
       Sistem Informasi Perpustakaan &amp; Sirkulasi Buku Kelurahan Gunungpati.
     </p>
   </div>
 
   <!-- Ilustrasi Tumpukan Buku & Tanaman SVG -->
-  <div class="welcome-illustration d-none d-md-flex">
+  <div class="welcome-illustration d-none d-md-flex" aria-hidden="true">
     <svg width="180" height="95" viewBox="0 0 180 95" fill="none" xmlns="http://www.w3.org/2000/svg">
       <!-- Tanaman Pot Kecil -->
       <path d="M25 65 L28 85 L42 85 L45 65 Z" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5"/>
@@ -137,10 +137,10 @@
     <!-- Quick Access Grid (Akses Cepat Petugas di Atas Koleksi Buku) -->
     <div class="dash-card mb-4">
       <div class="dash-card-header">
-        <h5 class="dash-card-title">
-          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        <h2 class="dash-card-title">
+          <svg class="icon-svg text-primary" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
           <span>Akses Cepat Petugas</span>
-        </h5>
+        </h2>
       </div>
       <div class="quick-access-grid">
         <!-- Tambah Buku -->
@@ -180,10 +180,10 @@
     <!-- Koleksi Terbaru (Mirip Recent Results di Referensi) -->
     <div class="dash-card">
       <div class="dash-card-header">
-        <h5 class="dash-card-title">
-          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+        <h2 class="dash-card-title">
+          <svg class="icon-svg text-primary" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
           <span>Koleksi Buku Terbaru</span>
-        </h5>
+        </h2>
         <a href="{{ url_for('buku_list') }}" class="dash-card-link">Lihat Semua Buku &rarr;</a>
       </div>
       <div class="p-0">
@@ -210,11 +210,11 @@
                 <td><span class="small text-secondary">{{ b.rak or '-' }}</span></td>
                 <td class="text-center">
                   {% if b.jumlah <= 0 %}
-                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 tabular-nums small">0 eks (Habis)</span>
+                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle px-2 py-1 tabular-nums small">0 eks (Habis)</span>
                   {% elif b.jumlah <= 2 %}
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">{{ b.jumlah }} eks (Terbatas)</span>
                   {% else %}
-                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 tabular-nums small">{{ b.jumlah }} eks</span>
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1 tabular-nums small">{{ b.jumlah }} eks</span>
                   {% endif %}
                 </td>
               </tr>
@@ -237,10 +237,10 @@
     <!-- Notice Board (Mirip Notice Board di Referensi) -->
     <div class="dash-card">
       <div class="dash-card-header">
-        <h5 class="dash-card-title">
-          <svg class="icon-svg text-warning" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        <h2 class="dash-card-title">
+          <svg class="icon-svg text-warning-emphasis" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
           <span>Papan Pengumuman &amp; Sirkulasi</span>
-        </h5>
+        </h2>
         <a href="{{ url_for('peminjaman_list') }}" class="dash-card-link">Lihat Semua &rarr;</a>
       </div>
       <div class="p-0">
@@ -298,10 +298,10 @@
     <!-- Distribusi Kategori (Mirip Performance Overview di Referensi) -->
     <div class="dash-card">
       <div class="dash-card-header">
-        <h5 class="dash-card-title">
-          <svg class="icon-svg text-secondary" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
+        <h2 class="dash-card-title">
+          <svg class="icon-svg text-secondary" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>
           <span>Distribusi Kategori Buku</span>
-        </h5>
+        </h2>
       </div>
       <div class="card-modern-body p-3">
         {% if rekap_kategori %}

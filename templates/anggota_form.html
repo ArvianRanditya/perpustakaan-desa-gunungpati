@@ -8,10 +8,10 @@
   <div class="col-12 col-md-7 col-lg-6">
     <div class="dash-card">
       <div class="dash-card-header">
-        <h5 class="dash-card-title">
-          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+        <h1 class="dash-card-title">
+          <svg class="icon-svg text-primary" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
           <span>{% if mode == 'tambah' %}Tambah Anggota Baru{% else %}Edit Data Anggota{% endif %}</span>
-        </h5>
+        </h1>
         <a href="{{ url_for('anggota_list') }}" class="btn btn-secondary-white btn-sm">
           &larr; Kembali
         </a>

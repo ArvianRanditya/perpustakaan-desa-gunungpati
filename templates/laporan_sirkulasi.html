@@ -7,7 +7,7 @@
 <!-- Header Halaman & Tombol Aksi (Non-Print) -->
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
   <div>
-    <h3 class="fw-bold text-dark mb-1">Laporan Sirkulasi Peminjaman &amp; Pengembalian</h3>
+    <h1 class="h3 fw-bold text-dark mb-1">Laporan Sirkulasi Peminjaman &amp; Pengembalian</h1>
     <p class="text-muted mb-0 small">Laporan resmi gabungan: seluruh peminjaman, buku sudah dikembalikan, dan buku yang
       belum dikembalikan.</p>
   </div>
@@ -55,17 +55,17 @@
     <form method="GET" action="{{ url_for('laporan_sirkulasi') }}" class="row g-2 align-items-end">
       <input type="hidden" name="jenis" value="{{ jenis }}">
       <div class="col-12 col-md-4">
-        <label class="form-label small fw-semibold mb-1">Kata Kunci</label>
-        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+        <label for="lapSirkQ" class="form-label small fw-semibold mb-1">Kata Kunci</label>
+        <input type="text" id="lapSirkQ" name="q" value="{{ q }}" class="form-control form-control-sm"
           placeholder="Nama peminjam, HP, kode, atau judul buku...">
       </div>
       <div class="col-6 col-md-3">
-        <label class="form-label small fw-semibold mb-1">Dari Tgl Pinjam</label>
-        <input type="date" name="tgl_dari" value="{{ tgl_dari }}" class="form-control form-control-sm">
+        <label for="lapSirkDari" class="form-label small fw-semibold mb-1">Dari Tgl Pinjam</label>
+        <input type="date" id="lapSirkDari" name="tgl_dari" value="{{ tgl_dari }}" class="form-control form-control-sm">
       </div>
       <div class="col-6 col-md-3">
-        <label class="form-label small fw-semibold mb-1">Sampai Tgl Pinjam</label>
-        <input type="date" name="tgl_sampai" value="{{ tgl_sampai }}" class="form-control form-control-sm">
+        <label for="lapSirkSampai" class="form-label small fw-semibold mb-1">Sampai Tgl Pinjam</label>
+        <input type="date" id="lapSirkSampai" name="tgl_sampai" value="{{ tgl_sampai }}" class="form-control form-control-sm">
       </div>
       <div class="col-12 col-md-2 d-flex gap-2">
         <button type="submit" class="btn btn-sm btn-primary-blue flex-fill justify-content-center">Terapkan</button>
@@ -92,7 +92,7 @@
 
   <!-- Judul Dokumen -->
   <div class="report-doc-title">
-    <h4>{{ report_meta.judul }}</h4>
+    <h2>{{ report_meta.judul }}</h2>
     <div class="small text-muted">Dicetak pada {{ tanggal_cetak }}</div>
   </div>
 

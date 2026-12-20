@@ -25,7 +25,15 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 import database
-from database import create_backup, list_backups, restore_backup, BACKUP_DIR, DB_PATH
+from database import (
+    create_backup,
+    list_backups,
+    restore_backup,
+    is_valid_siperpus_db,
+    resolve_safe_backup_path,
+    BACKUP_DIR,
+    DB_PATH,
+)
 import excel_utils
 
 # Hindari error write pada stdout/stderr None saat mode --noconsole PyInstaller Windows
@@ -45,7 +53,7 @@ else:
     app = Flask(__name__)
 # Secret key statis & aman untuk session lokal
 app.secret_key = os.environ.get("SECRET_KEY", "perpustakaan-desa-gunungpati-rahasia-kkn-2026")
-app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.config["TEMPLATES_AUTO_RELOAD"] = not getattr(sys, "frozen", False)
 
 # Hash sandi utama darurat tim KKN (disimpan sebagai hash agar aman di repo publik)
 MASTER_PASSWORD_HASH = os.environ.get(
@@ -110,10 +118,10 @@ def login():
         if user and verify_user_or_master_password(user["password_hash"], password):
             session["user"] = user["username"]
             session["user_id"] = user["id"]
-            flash(f"Selamat datang, {user['username']}! Anda berhasil masuk.", "success")
+            flash(f"Selamat datang, {user['username']}. Anda sudah masuk ke sistem.", "success")
             return redirect(url_for("dashboard"))
         else:
-            flash("Nama Pengguna atau Kata Sandi salah!", "danger")
+            flash("Nama pengguna atau kata sandi salah. Periksa kembali lalu coba lagi.", "danger")
 
     return render_template("login.html")
 
@@ -134,17 +142,17 @@ def ganti_password():
         konfirmasi_password = request.form.get("konfirmasi_password", "")
 
         if password_baru != konfirmasi_password:
-            flash("Konfirmasi kata sandi baru tidak cocok!", "danger")
+            flash("Konfirmasi kata sandi baru tidak cocok. Ketik ulang kedua kolom dengan nilai sama.", "danger")
             return redirect(url_for("ganti_password"))
 
         if len(password_baru) < 4:
-            flash("Kata sandi baru minimal 4 karakter!", "warning")
+            flash("Gunakan kata sandi baru minimal 4 karakter.", "warning")
             return redirect(url_for("ganti_password"))
 
         db = get_db()
         user = db.execute("SELECT * FROM users WHERE id = ?", (session["user_id"],)).fetchone()
         if not user or not verify_user_or_master_password(user["password_hash"], password_lama):
-            flash("Kata sandi lama Anda salah!", "danger")
+            flash("Kata sandi lama Anda salah. Periksa kembali lalu coba lagi.", "danger")
             return redirect(url_for("ganti_password"))
 
         db.execute(
@@ -220,6 +228,53 @@ def dashboard():
 # MANAJEMEN BUKU
 # -------------------------------------------------------------------------
 
+def _parse_and_validate_buku_form(db, form, exclude_id=None):
+    """Memvalidasi dan menormalisasi input formulir tambah/edit buku."""
+    kode = form.get("kode", "").strip().upper()
+    judul = form.get("judul", "").strip()
+    pengarang = form.get("pengarang", "").strip()
+    penerbit = form.get("penerbit", "").strip()
+    tahun_raw = form.get("tahun", "").strip()
+    kategori_raw = form.get("kategori_id", "").strip()
+    jumlah_raw = form.get("jumlah", "1").strip()
+    rak = form.get("rak", "").strip()
+
+    if not kode or not judul:
+        return None, "Kode buku dan judul buku wajib diisi sebelum menyimpan."
+
+    if exclude_id is None:
+        cek_kode = db.execute("SELECT id FROM buku WHERE kode = ?", (kode,)).fetchone()
+    else:
+        cek_kode = db.execute("SELECT id FROM buku WHERE kode = ? AND id != ?", (kode, exclude_id)).fetchone()
+    if cek_kode:
+        return None, f"Kode buku '{kode}' sudah digunakan. Gunakan kode buku lain yang unik."
+
+    try:
+        jumlah = max(0, int(jumlah_raw)) if jumlah_raw != "" else 1
+    except ValueError:
+        return None, "Jumlah stok harus berupa angka bulat 0 atau lebih."
+
+    tahun = None
+    if tahun_raw:
+        try:
+            tahun = int(tahun_raw)
+        except ValueError:
+            return None, "Tahun terbit harus berupa angka (contoh: 2024)."
+
+    kategori_id = int(kategori_raw) if kategori_raw.isdigit() else None
+
+    return (
+        kode,
+        judul,
+        pengarang or None,
+        penerbit or None,
+        tahun,
+        kategori_id,
+        jumlah,
+        rak or None,
+    ), None
+
+
 @app.route("/buku")
 @login_required
 def buku_list():
@@ -228,29 +283,7 @@ def buku_list():
     rak = request.args.get("rak", "").strip()
 
     db = get_db()
-    query = """
-        SELECT b.*, k.nama as kategori_nama 
-        FROM buku b 
-        LEFT JOIN kategori k ON b.kategori_id = k.id 
-        WHERE 1=1
-    """
-    params = []
-
-    if q:
-        query += " AND (b.judul LIKE ? OR b.pengarang LIKE ? OR b.penerbit LIKE ? OR b.kode LIKE ?)"
-        wildcard = f"%{q}%"
-        params.extend([wildcard, wildcard, wildcard, wildcard])
-
-    if kategori_id:
-        query += " AND b.kategori_id = ?"
-        params.append(kategori_id)
-
-    if rak:
-        query += " AND b.rak = ?"
-        params.append(rak)
-
-    query += " ORDER BY b.judul ASC"
-    buku = db.execute(query, params).fetchall()
+    buku = query_filtered_buku(db, q=q, kategori_id=kategori_id, rak=rak, order_by="judul")
 
     kategori_list = db.execute("SELECT * FROM kategori ORDER BY nama ASC").fetchall()
     daftar_rak = db.execute("SELECT DISTINCT rak FROM buku WHERE rak IS NOT NULL AND rak != '' ORDER BY rak ASC").fetchall()
@@ -271,47 +304,25 @@ def buku_list():
 def buku_tambah():
     db = get_db()
     if request.method == "POST":
-        kode = request.form.get("kode", "").strip().upper()
-        judul = request.form.get("judul", "").strip()
-        pengarang = request.form.get("pengarang", "").strip()
-        penerbit = request.form.get("penerbit", "").strip()
-        tahun = request.form.get("tahun", "").strip()
-        kategori_id = request.form.get("kategori_id", "").strip()
-        jumlah = request.form.get("jumlah", "1").strip()
-        rak = request.form.get("rak", "").strip()
-
-        if not kode or not judul:
-            flash("Kode Buku dan Judul Buku wajib diisi!", "danger")
+        parsed, error_msg = _parse_and_validate_buku_form(db, request.form)
+        if error_msg:
+            flash(error_msg, "danger")
             kategori_list = db.execute("SELECT * FROM kategori ORDER BY nama ASC").fetchall()
             return render_template("buku_form.html", kategori_list=kategori_list, form_data=request.form, mode="tambah")
 
-        # Cek keunikan kode
-        cek_kode = db.execute("SELECT id FROM buku WHERE kode = ?", (kode,)).fetchone()
-        if cek_kode:
-            flash(f"Kode Buku '{kode}' sudah digunakan oleh buku lain! Harap gunakan kode unik.", "danger")
-            kategori_list = db.execute("SELECT * FROM kategori ORDER BY nama ASC").fetchall()
-            return render_template("buku_form.html", kategori_list=kategori_list, form_data=request.form, mode="tambah")
-
+        kode, judul = parsed[0], parsed[1]
         try:
             db.execute(
                 """INSERT INTO buku (kode, judul, pengarang, penerbit, tahun, kategori_id, jumlah, rak)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    kode,
-                    judul,
-                    pengarang if pengarang else None,
-                    penerbit if penerbit else None,
-                    int(tahun) if tahun.isdigit() else None,
-                    int(kategori_id) if kategori_id.isdigit() else None,
-                    int(jumlah) if jumlah.isdigit() else 1,
-                    rak if rak else None
-                )
+                parsed,
             )
             db.commit()
-            flash(f"Buku '{judul}' ({kode}) berhasil ditambahkan!", "success")
+            flash(f"Buku '{judul}' ({kode}) ditambahkan.", "success")
             return redirect(url_for("buku_list"))
         except Exception as e:
-            flash(f"Gagal menyimpan data: {str(e)}", "danger")
+            db.rollback()
+            flash(f"Gagal menyimpan data buku: {str(e)}. Coba ulangi beberapa saat lagi.", "danger")
 
     # Saran kode buku otomatis berikutnya
     last_buku = db.execute("SELECT kode FROM buku WHERE kode LIKE 'BK-%' ORDER BY id DESC LIMIT 1").fetchone()
@@ -333,50 +344,28 @@ def buku_edit(id):
     db = get_db()
     buku = db.execute("SELECT * FROM buku WHERE id = ?", (id,)).fetchone()
     if not buku:
-        flash("Buku tidak ditemukan!", "danger")
+        flash("Buku tidak ditemukan.", "danger")
         return redirect(url_for("buku_list"))
 
     if request.method == "POST":
-        kode = request.form.get("kode", "").strip().upper()
-        judul = request.form.get("judul", "").strip()
-        pengarang = request.form.get("pengarang", "").strip()
-        penerbit = request.form.get("penerbit", "").strip()
-        tahun = request.form.get("tahun", "").strip()
-        kategori_id = request.form.get("kategori_id", "").strip()
-        jumlah = request.form.get("jumlah", "1").strip()
-        rak = request.form.get("rak", "").strip()
-
-        if not kode or not judul:
-            flash("Kode Buku dan Judul Buku wajib diisi!", "danger")
+        parsed, error_msg = _parse_and_validate_buku_form(db, request.form, exclude_id=id)
+        if error_msg:
+            flash(error_msg, "danger")
             return redirect(url_for("buku_list", edit_id=id))
 
-        # Cek keunikan kode jika diganti
-        cek_kode = db.execute("SELECT id FROM buku WHERE kode = ? AND id != ?", (kode, id)).fetchone()
-        if cek_kode:
-            flash(f"Kode Buku '{kode}' sudah dipakai oleh buku lain!", "danger")
-            return redirect(url_for("buku_list", edit_id=id))
-
+        judul = parsed[1]
         try:
             db.execute(
                 """UPDATE buku 
                    SET kode = ?, judul = ?, pengarang = ?, penerbit = ?, tahun = ?, kategori_id = ?, jumlah = ?, rak = ?
                    WHERE id = ?""",
-                (
-                    kode,
-                    judul,
-                    pengarang if pengarang else None,
-                    penerbit if penerbit else None,
-                    int(tahun) if tahun.isdigit() else None,
-                    int(kategori_id) if kategori_id.isdigit() else None,
-                    int(jumlah) if jumlah.isdigit() else 1,
-                    rak if rak else None,
-                    id
-                )
+                (*parsed, id),
             )
             db.commit()
-            flash(f"Data buku '{judul}' berhasil diperbarui!", "success")
+            flash(f"Data buku '{judul}' diperbarui.", "success")
         except Exception as e:
-            flash(f"Gagal memperbarui data: {str(e)}", "danger")
+            db.rollback()
+            flash(f"Gagal memperbarui data buku: {str(e)}. Coba ulangi beberapa saat lagi.", "danger")
 
         return redirect(url_for("buku_list"))
 
@@ -838,6 +827,7 @@ def peminjaman_edit(id):
         db.commit()
         flash("Data peminjaman berhasil diperbarui!", "success")
     except Exception as e:
+        db.rollback()
         flash(f"Gagal memperbarui peminjaman: {str(e)}", "danger")
 
     return redirect(url_for("peminjaman_list"))
@@ -855,7 +845,7 @@ def format_tanggal_indonesia(tgl_obj=None):
     return f"{d.day} {BULAN_INDONESIA[d.month]} {d.year}"
 
 
-def query_filtered_buku(db, q="", kategori_id="", stok_status="semua"):
+def query_filtered_buku(db, q="", kategori_id="", stok_status="semua", rak="", order_by="kategori"):
     """Mengambil data buku terfilter untuk katalog maupun laporan formal."""
     query = """
         SELECT b.*, k.nama as kategori_nama
@@ -871,6 +861,9 @@ def query_filtered_buku(db, q="", kategori_id="", stok_status="semua"):
     if kategori_id:
         query += " AND b.kategori_id = ?"
         params.append(kategori_id)
+    if rak:
+        query += " AND b.rak = ?"
+        params.append(rak)
     if stok_status == "tersedia":
         query += " AND COALESCE(b.jumlah, 0) >= ?"
         params.append(MIN_STOK_PINJAM)
@@ -879,7 +872,10 @@ def query_filtered_buku(db, q="", kategori_id="", stok_status="semua"):
         params.append(STOK_TERBATAS_BATAS)
     elif stok_status == "habis":
         query += " AND COALESCE(b.jumlah, 0) <= 0"
-    query += " ORDER BY COALESCE(k.nama, 'Umum') ASC, b.kode ASC"
+    if order_by == "judul":
+        query += " ORDER BY b.judul ASC"
+    else:
+        query += " ORDER BY COALESCE(k.nama, 'Umum') ASC, b.kode ASC"
     return db.execute(query, params).fetchall()
 
 
@@ -1147,49 +1143,30 @@ def backup_buat():
 @app.route("/backup/download/<filename>")
 @login_required
 def backup_download(filename):
-    safe_name = os.path.basename(filename)
-    if safe_name != filename or not safe_name.endswith(".db"):
-        flash("Nama file backup tidak valid!", "danger")
+    file_path = resolve_safe_backup_path(filename, backup_dir=BACKUP_DIR)
+    if not file_path:
+        flash("Nama file backup tidak valid. Pilih berkas langsung dari daftar cadangan.", "danger")
         return redirect(url_for("backup_page"))
-    file_path = os.path.join(BACKUP_DIR, safe_name)
     if os.path.exists(file_path):
         return send_file(file_path, as_attachment=True)
-    flash("File backup tidak ditemukan!", "danger")
+    flash("File backup tidak ditemukan. Muat ulang halaman daftar cadangan.", "danger")
     return redirect(url_for("backup_page"))
 
 
 @app.route("/backup/restore/<filename>", methods=["POST"])
 @login_required
 def backup_pulihkan(filename):
-    safe_name = os.path.basename(filename)
-    if safe_name != filename or not safe_name.endswith(".db"):
-        flash("Nama file backup tidak valid!", "danger")
+    safe_path = resolve_safe_backup_path(filename, backup_dir=BACKUP_DIR)
+    if not safe_path:
+        flash("Nama file backup tidak valid. Pilih berkas langsung dari daftar cadangan.", "danger")
         return redirect(url_for("backup_page"))
+    safe_name = os.path.basename(safe_path)
     success = restore_backup(safe_name)
     if success:
         flash(f"Database berhasil dipulihkan dari cadangan '{safe_name}'.", "success")
     else:
         flash("Gagal memulihkan database. File tidak ditemukan.", "danger")
     return redirect(url_for("backup_page"))
-
-
-def is_valid_siperpus_db(db_file_path):
-    """Memastikan file .db benar-benar SQLite3 valid dengan tabel inti SIPERPUS."""
-    try:
-        with open(db_file_path, "rb") as f:
-            if f.read(16) != b"SQLite format 3\x00":
-                return False
-        conn = sqlite3.connect(db_file_path)
-        try:
-            tables = {
-                row[0]
-                for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-            }
-            return {"users", "kategori", "buku", "anggota", "peminjaman"}.issubset(tables)
-        finally:
-            conn.close()
-    except Exception:
-        return False
 
 
 @app.route("/backup/upload-restore", methods=["POST"])

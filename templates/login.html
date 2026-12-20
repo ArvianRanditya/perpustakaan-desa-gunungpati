@@ -21,7 +21,7 @@
               </svg>
               <span>{{ message }}</span>
             </div>
-            <button type="button" class="btn-close shadow-none" data-bs-dismiss="alert" aria-label="Tutup"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
           </div>
         {% endfor %}
       {% endif %}
@@ -35,19 +35,19 @@
             <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Logo Kota Semarang" title="Pemerintah Kota Semarang">
             <img src="{{ url_for('static', filename='img/logo-kkn.png') }}" alt="Logo KKN Kelompok 2 Gunungpati" title="KKN Tematik 38 UNWAHAS Kelompok 2 Kel. Gunungpati">
           </div>
-          <h4 class="fw-bold mb-1 text-dark">SIPERPUS</h4>
+          <h1 class="h4 fw-bold mb-1 text-dark">SIPERPUS</h1>
           <p class="text-muted small mb-0">Perpustakaan Kelurahan Gunungpati</p>
         </div>
 
         <form method="POST" action="{{ url_for('login') }}">
           <div class="mb-3">
             <label for="username" class="form-label small fw-semibold text-dark">Nama Pengguna (Username)</label>
-            <input type="text" class="form-control form-control-lg fs-6 rounded-3" id="username" name="username" placeholder="Masukkan username" required autofocus>
+            <input type="text" class="form-control form-control-lg fs-6 rounded-3" id="username" name="username" placeholder="Masukkan username" autocomplete="username" required autofocus>
           </div>
 
           <div class="mb-4">
             <label for="password" class="form-label small fw-semibold text-dark">Kata Sandi (Password)</label>
-            <input type="password" class="form-control form-control-lg fs-6 rounded-3" id="password" name="password" placeholder="Masukkan kata sandi" required>
+            <input type="password" class="form-control form-control-lg fs-6 rounded-3" id="password" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" required>
           </div>
 
           <button type="submit" class="btn btn-primary-blue btn-lg w-100 fw-bold justify-content-center py-2 rounded-3 shadow-sm">

@@ -7,7 +7,7 @@
 <!-- Header Halaman & Tombol Aksi (Non-Print) -->
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
   <div>
-    <h3 class="fw-bold text-dark mb-1">Laporan Data Koleksi Buku</h3>
+    <h1 class="h3 fw-bold text-dark mb-1">Laporan Data Koleksi Buku</h1>
     <p class="text-muted mb-0 small">Format laporan resmi inventaris buku perpustakaan siap cetak / PDF dan Excel.</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
@@ -27,12 +27,12 @@
   <div class="p-3">
     <form method="GET" action="{{ url_for('laporan_buku') }}" class="row g-2 align-items-end">
       <div class="col-12 col-md-4">
-        <label class="form-label small fw-semibold mb-1">Kata Kunci Buku</label>
-        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Kode, judul, pengarang, atau rak...">
+        <label for="lapBukuQ" class="form-label small fw-semibold mb-1">Kata Kunci Buku</label>
+        <input type="text" id="lapBukuQ" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Kode, judul, pengarang, atau rak...">
       </div>
       <div class="col-12 col-md-3">
-        <label class="form-label small fw-semibold mb-1">Kategori</label>
-        <select name="kategori_id" class="form-select form-select-sm">
+        <label for="lapBukuKategori" class="form-label small fw-semibold mb-1">Kategori</label>
+        <select id="lapBukuKategori" name="kategori_id" class="form-select form-select-sm">
           <option value="">Semua Kategori</option>
           {% for k in kategori %}
           <option value="{{ k.id }}" {% if kategori_id|string == k.id|string %}selected{% endif %}>{{ k.nama }}</option>
@@ -40,8 +40,8 @@
         </select>
       </div>
       <div class="col-12 col-md-3">
-        <label class="form-label small fw-semibold mb-1">Kondisi Stok</label>
-        <select name="stok_status" class="form-select form-select-sm">
+        <label for="lapBukuStok" class="form-label small fw-semibold mb-1">Kondisi Stok</label>
+        <select id="lapBukuStok" name="stok_status" class="form-select form-select-sm">
           <option value="semua" {% if stok_status == 'semua' %}selected{% endif %}>Semua Kondisi Stok</option>
           <option value="tersedia" {% if stok_status == 'tersedia' %}selected{% endif %}>Dapat Dipinjam (&ge; 2 eks)</option>
           <option value="terbatas" {% if stok_status == 'terbatas' %}selected{% endif %}>Stok Terbatas (&le; 2 eks)</option>
@@ -73,7 +73,7 @@
 
   <!-- Judul Dokumen -->
   <div class="report-doc-title">
-    <h4>Laporan Inventaris Data Buku Perpustakaan</h4>
+    <h2>Laporan Inventaris Data Buku Perpustakaan</h2>
     <div class="small text-muted">Dicetak pada {{ tanggal_cetak }}</div>
   </div>
 

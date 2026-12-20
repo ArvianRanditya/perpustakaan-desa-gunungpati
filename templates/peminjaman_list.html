@@ -6,12 +6,12 @@
 {% block content %}
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
   <div>
-    <h3 class="fw-bold text-dark mb-1">Catatan Peminjaman Buku</h3>
+    <h1 class="h3 fw-bold text-dark mb-1">Catatan Peminjaman Buku</h1>
     <p class="text-muted mb-0 small">Pantau status sirkulasi buku, batas tenggat, dan riwayat pengembalian.</p>
   </div>
   <div>
     <a href="{{ url_for('peminjaman_tambah') }}" class="btn btn-primary-blue shadow-sm">
-      <svg class="icon-svg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <svg class="icon-svg" aria-hidden="true" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
       <span>Catat Peminjaman</span>
     </a>
   </div>
@@ -20,26 +20,26 @@
 <!-- Filter Status Tab & Pencarian Peminjaman/Pengembalian -->
 <div class="dash-card mb-4">
   <div class="p-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
-    <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'dipinjam' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="dipinjam">
+    <div class="d-flex flex-wrap gap-2" role="group" aria-label="Filter status peminjaman">
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'dipinjam' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="dipinjam" aria-pressed="{% if status_filter == 'dipinjam' %}true{% else %}false{% endif %}">
         <span>Sedang Dipinjam</span>
         <span class="ms-1 tabular-nums tab-count" data-count-for="dipinjam">0</span>
       </button>
-      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'kembali' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="kembali">
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'kembali' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="kembali" aria-pressed="{% if status_filter == 'kembali' %}true{% else %}false{% endif %}">
         <span>Sudah Dikembalikan</span>
         <span class="ms-1 tabular-nums tab-count" data-count-for="kembali">0</span>
       </button>
-      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'semua' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="semua">
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'semua' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="semua" aria-pressed="{% if status_filter == 'semua' %}true{% else %}false{% endif %}">
         <span>Semua Riwayat</span>
         <span class="ms-1 tabular-nums tab-count" data-count-for="semua">0</span>
       </button>
     </div>
 
-    <form method="GET" action="{{ url_for('peminjaman_list') }}" id="searchPeminjamanForm" class="d-flex flex-grow-1 flex-lg-grow-0 gap-2" style="min-width: 280px; max-width: 460px;">
+    <form method="GET" action="{{ url_for('peminjaman_list') }}" id="searchPeminjamanForm" class="d-flex flex-grow-1 flex-lg-grow-0 gap-2 peminjaman-search-form">
       <input type="hidden" name="status" id="statusHiddenInput" value="{{ status_filter }}">
       <div class="input-group input-group-sm">
         <span class="input-group-text bg-white border-end-0 text-muted">
-          <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <svg class="icon-svg icon-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
         </span>
         <input
           type="text"
@@ -47,7 +47,8 @@
           id="searchPeminjamanInput"
           value="{{ q }}"
           class="form-control border-start-0 ps-0"
-          placeholder="Cari nama peminjam, HP, judul, atau kode buku..."
+          aria-label="Cari nama peminjam, nomor HP, judul, atau kode buku"
+          placeholder="Cari nama peminjam, HP, judul, atau kode buku…"
           autocomplete="off"
         >
       </div>
@@ -65,7 +66,7 @@
 <!-- Tabel Peminjaman -->
 {% if jumlah_terlambat > 0 %}
 <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center gap-2 p-3 mb-4 rounded-3" role="alert" id="lateWarningBanner">
-  <svg class="icon-svg icon-svg-md text-warning-emphasis flex-shrink-0" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+  <svg class="icon-svg icon-svg-md text-warning-emphasis flex-shrink-0" aria-hidden="true" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
   <div class="small">
     <strong>Peringatan Keterlambatan:</strong> Terdapat <strong class="tabular-nums">{{ jumlah_terlambat }}</strong> peminjaman aktif melewati batas pengembalian (peringatan denda referensi <strong>{{ denda_per_hari_fmt }}/hari</strong>).
   </div>
@@ -108,104 +109,138 @@
             <td class="tabular-nums small">
               <span class="fw-semibold">{{ p.tgl_kembali }}</span>
               {% if p.hari_terlambat > 0 %}
-                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle ms-1" style="font-size: 0.7rem;">
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1" style="font-size: 0.7rem;">
                   Terlambat {{ p.hari_terlambat }} hari
                 </span>
-                <div class="text-danger mt-1 fw-semibold" style="font-size: 0.72rem;">
+                <div class="text-danger-emphasis mt-1 fw-semibold" style="font-size: 0.72rem;">
                   Warning denda: {{ p.estimasi_denda_fmt }}
                 </div>
               {% endif %}
             </td>
             <td>
               {% if p.status == 'dipinjam' %}
-                <span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle">Dipinjam</span>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Dipinjam</span>
               {% else %}
-                <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Dikembalikan</span>
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Dikembalikan</span>
               {% endif %}
             </td>
             <td class="small text-muted">{{ p.catatan or '-' }}</td>
             <td class="text-end pe-4">
               <div class="btn-group btn-group-sm">
-                <!-- Tombol Edit Modal Pop-up -->
-                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2" data-bs-toggle="modal" data-bs-target="#modalEditPinjam{{ p.id }}" title="Edit Peminjaman">
-                  <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                <button type="button" class="btn btn-secondary-white btn-sm py-1 px-2 js-edit-pinjam"
+                  data-judul="{{ p.buku_judul }}"
+                  data-kode="{{ p.buku_kode }}"
+                  data-peminjam="{{ p.anggota_nama }}"
+                  data-tgl-kembali="{{ p.tgl_kembali }}"
+                  data-status="{{ p.status }}"
+                  data-catatan="{{ p.catatan or '' }}"
+                  data-action="{{ url_for('peminjaman_edit', id=p.id) }}"
+                  title="Edit peminjaman {{ p.buku_judul }}" aria-label="Edit peminjaman {{ p.buku_judul }}">
+                  <svg class="icon-svg icon-svg-sm text-secondary" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                   <span>Edit</span>
                 </button>
 
                 {% if p.status == 'dipinjam' %}
-                <form method="POST" action="{{ url_for('peminjaman_kembalikan', id=p.id) }}" class="d-inline">
-                  <button
-                    type="submit"
-                    class="btn btn-sm btn-primary-blue py-1 px-2"
-                    onclick="return confirm('{% if p.hari_terlambat > 0 %}Peringatan: Buku ini terlambat {{ p.hari_terlambat }} hari (warning denda {{ p.estimasi_denda_fmt }}). Tetap tandai sudah dikembalikan?{% else %}Tandai buku ini sudah dikembalikan?{% endif %}')"
-                  >
-                    <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                    <span>Kembalikan</span>
-                  </button>
-                </form>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary-blue py-1 px-2 js-kembalikan-pinjam"
+                  data-judul="{{ p.buku_judul }}"
+                  data-peminjam="{{ p.anggota_nama }}"
+                  data-hari-terlambat="{{ p.hari_terlambat }}"
+                  data-denda="{{ p.estimasi_denda_fmt }}"
+                  data-action="{{ url_for('peminjaman_kembalikan', id=p.id) }}"
+                >
+                  <svg class="icon-svg icon-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Kembalikan</span>
+                </button>
                 {% endif %}
               </div>
-
-              <!-- Modal Edit Peminjaman (Pop-up) -->
-              <div class="modal fade" id="modalEditPinjam{{ p.id }}" tabindex="-1" aria-hidden="true">
-                <div class="modal-dialog modal-dialog-centered">
-                  <div class="modal-content border-0 shadow-lg text-start">
-                    <form method="POST" action="{{ url_for('peminjaman_edit', id=p.id) }}">
-                      <div class="modal-header border-bottom">
-                        <h6 class="modal-title fw-bold text-dark d-flex align-items-center gap-2">
-                          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                          <span>Edit Peminjaman Buku</span>
-                        </h6>
-                        <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal"></button>
-                      </div>
-
-                      <div class="modal-body p-4">
-                        <div class="p-3 bg-light rounded border mb-3">
-                          <div class="fw-bold text-dark">{{ p.buku_judul }}</div>
-                          <div class="small text-muted font-monospace mt-1">Kode: {{ p.buku_kode }} &bull; Peminjam: {{ p.anggota_nama }}</div>
-                        </div>
-
-                        <div class="mb-3">
-                          <label class="form-label">Tenggat Tanggal Kembali <span class="text-danger">*</span></label>
-                          <input type="date" class="form-control" name="tgl_kembali" value="{{ p.tgl_kembali }}" required>
-                        </div>
-
-                        <div class="mb-3">
-                          <label class="form-label">Status Peminjaman</label>
-                          <select name="status" class="form-select">
-                            <option value="dipinjam" {% if p.status == 'dipinjam' %}selected{% endif %}>Sedang Dipinjam</option>
-                            <option value="kembali" {% if p.status == 'kembali' %}selected{% endif %}>Sudah Dikembalikan</option>
-                          </select>
-                        </div>
-
-                        <div class="mb-2">
-                          <label class="form-label">Catatan Tambahan</label>
-                          <textarea class="form-control" name="catatan" rows="2">{{ p.catatan or '' }}</textarea>
-                        </div>
-                      </div>
-
-                      <div class="modal-footer border-top bg-light bg-opacity-50">
-                        <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary-blue btn-sm px-3">
-                          <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                          <span>Simpan Perubahan</span>
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-              </div>
-
             </td>
           </tr>
           {% endfor %}
           <tr id="emptyRow" style="{% if peminjaman %}display: none;{% endif %}">
-            <td colspan="8" class="text-center py-4 text-muted small">
-              Tidak ada data peminjaman buku dalam filter ini.
+            <td colspan="8" class="text-center py-5 text-muted small">
+              <div class="fw-semibold text-dark mb-2">Tidak ada data peminjaman buku dalam filter ini.</div>
+              <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="{{ url_for('peminjaman_list', status='semua') }}" class="btn btn-sm btn-secondary-white">Tampilkan Semua Riwayat</a>
+                <a href="{{ url_for('peminjaman_tambah') }}" class="btn btn-sm btn-primary-blue">Catat Peminjaman</a>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Modal Edit Peminjaman -->
+<div class="modal fade" id="modalEditPinjamShared" tabindex="-1" aria-labelledby="modalEditPinjamLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg text-start">
+      <form method="POST" id="formEditPinjamShared" action="#">
+        <div class="modal-header border-bottom">
+          <h2 class="modal-title h6 fw-bold text-dark d-flex align-items-center gap-2 mb-0" id="modalEditPinjamLabel">
+            <svg class="icon-svg text-primary" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span>Edit Peminjaman Buku</span>
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="p-3 bg-light rounded border mb-3">
+            <div class="fw-bold text-dark" id="editPinjamJudul">-</div>
+            <div class="small text-muted font-monospace mt-1" id="editPinjamMeta">-</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="editPinjamTglKembali" class="form-label">Tenggat Tanggal Kembali <span class="text-danger">*</span></label>
+            <input type="date" class="form-control" id="editPinjamTglKembali" name="tgl_kembali" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="editPinjamStatus" class="form-label">Status Peminjaman</label>
+            <select id="editPinjamStatus" name="status" class="form-select">
+              <option value="dipinjam">Sedang Dipinjam</option>
+              <option value="kembali">Sudah Dikembalikan</option>
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label for="editPinjamCatatan" class="form-label">Catatan Tambahan</label>
+            <textarea class="form-control" id="editPinjamCatatan" name="catatan" rows="2"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer border-top bg-light bg-opacity-50">
+          <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary-blue btn-sm px-3">
+            <svg class="icon-svg icon-svg-sm" aria-hidden="true" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span>Simpan Perubahan</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Shared Modal Konfirmasi Pengembalian -->
+<div class="modal fade" id="modalKembalikanShared" tabindex="-1" aria-labelledby="modalKembalikanLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg text-start">
+      <div class="modal-header border-bottom">
+        <h2 class="modal-title h6 fw-bold text-dark mb-0" id="modalKembalikanLabel">Konfirmasi pengembalian buku</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="small text-secondary mb-2">Tandai buku <strong id="kembaliJudul">-</strong> (peminjam: <strong id="kembaliPeminjam">-</strong>) sudah dikembalikan?</p>
+        <div class="alert alert-warning border-0 small mb-0 d-none" id="kembaliWarningBox" role="alert"></div>
+      </div>
+      <div class="modal-footer border-top bg-light bg-opacity-50">
+        <button type="button" class="btn btn-secondary-white btn-sm" data-bs-dismiss="modal">Batal</button>
+        <form method="POST" id="formKembalikanShared" action="#">
+          <button type="submit" class="btn btn-primary-blue btn-sm fw-semibold">Tandai dikembalikan</button>
+        </form>
+      </div>
     </div>
   </div>
 </div>
@@ -275,7 +310,9 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     tabButtons.forEach(function(btn) {
-      if (btn.getAttribute("data-status") === activeStatus) {
+      const isActive = btn.getAttribute("data-status") === activeStatus;
+      btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+      if (isActive) {
         btn.classList.remove("btn-secondary-white");
         btn.classList.add("btn-primary-blue");
       } else {
@@ -284,7 +321,6 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
-    // Update URL tanpa memicu jumping reload
     const url = new URL(window.location.href);
     url.searchParams.set("status", activeStatus);
     if (rawQuery) {
@@ -303,13 +339,47 @@ document.addEventListener("DOMContentLoaded", function() {
 
   if (searchInput) {
     searchInput.addEventListener("input", function() {
-      // Jika halaman sebelumnya dimuat dengan query server (?q=...) dan kotak dikosongkan,
-      // kembalikan daftar lengkap via URL bersih hanya saat form di-reset/submit.
       applyFilters(activeStatus);
     });
   }
 
-  // Terapkan filter awal sesuai parameter query status
+  // Modal Edit Peminjaman
+  const editModalEl = document.getElementById("modalEditPinjamShared");
+  const editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
+  document.querySelectorAll(".js-edit-pinjam").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      if (!editModal) return;
+      document.getElementById("formEditPinjamShared").action = this.dataset.action;
+      document.getElementById("editPinjamJudul").textContent = this.dataset.judul;
+      document.getElementById("editPinjamMeta").textContent = "Kode: " + this.dataset.kode + " \u2022 Peminjam: " + this.dataset.peminjam;
+      document.getElementById("editPinjamTglKembali").value = this.dataset.tglKembali;
+      document.getElementById("editPinjamStatus").value = this.dataset.status;
+      document.getElementById("editPinjamCatatan").value = this.dataset.catatan;
+      editModal.show();
+    });
+  });
+
+  // Modal Konfirmasi Pengembalian
+  const kembaliModalEl = document.getElementById("modalKembalikanShared");
+  const kembaliModal = kembaliModalEl ? new bootstrap.Modal(kembaliModalEl) : null;
+  document.querySelectorAll(".js-kembalikan-pinjam").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      if (!kembaliModal) return;
+      document.getElementById("formKembalikanShared").action = this.dataset.action;
+      document.getElementById("kembaliJudul").textContent = this.dataset.judul;
+      document.getElementById("kembaliPeminjam").textContent = this.dataset.peminjam;
+      const warnBox = document.getElementById("kembaliWarningBox");
+      const hari = parseInt(this.dataset.hariTerlambat || "0", 10);
+      if (hari > 0) {
+        warnBox.textContent = "Buku ini terlambat " + hari + " hari (warning denda " + this.dataset.denda + "). Pengembalian tetap dapat dicatat.";
+        warnBox.classList.remove("d-none");
+      } else {
+        warnBox.classList.add("d-none");
+      }
+      kembaliModal.show();
+    });
+  });
+
   const currentParams = new URLSearchParams(window.location.search);
   const initialStatus = currentParams.get("status") || "{{ status_filter }}" || "dipinjam";
   applyFilters(initialStatus);
