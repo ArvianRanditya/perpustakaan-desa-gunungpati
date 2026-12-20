@@ -22,14 +22,28 @@
           <!-- Pilih Buku -->
           <div class="mb-3">
             <label for="buku_id" class="form-label">Koleksi Buku yang Dipinjam <span class="text-danger">*</span></label>
+            <input type="text" id="filterBukuSelect" class="form-control form-control-sm mb-2" placeholder="Cari cepat judul atau kode buku..." autocomplete="off">
             <select name="buku_id" id="buku_id" class="form-select" required>
               <option value="">Pilih Buku dari Koleksi</option>
               {% for b in daftar_buku %}
-              <option value="{{ b.id }}">
-                [{{ b.kode }}] {{ b.judul }} (Stok: {{ b.jumlah }} eks)
+              {% set stok_val = b.jumlah or 0 %}
+              <option
+                value="{{ b.id }}"
+                data-search="{{ (b.kode ~ ' ' ~ b.judul)|lower }}"
+                data-stok="{{ stok_val }}"
+                {% if stok_val < min_stok_pinjam %}disabled{% endif %}
+                {% if form_data.get('buku_id')|string == b.id|string %}selected{% endif %}
+              >
+                [{{ b.kode }}] {{ b.judul }} (Stok: {{ stok_val }} eks{% if stok_val == 0 %} - Habis{% elif stok_val < min_stok_pinjam %} - Sisa 1, Tidak Bisa Dipinjam{% elif stok_val <= stok_terbatas_batas %} - Stok Terbatas{% endif %})
               </option>
               {% endfor %}
             </select>
+            <div class="form-text small text-muted">
+              Aturan stok: buku dengan stok <strong>0 atau 1 eksemplar</strong> tidak dapat dipinjam (minimal tersisa 1 eksemplar di rak).
+            </div>
+            <div id="stokWarningBox" class="alert alert-warning border-0 py-2 px-3 mt-2 mb-0 small d-none" role="alert">
+              <strong>Warning Stok Terbatas:</strong> <span id="stokWarningText"></span>
+            </div>
           </div>
 
           <!-- Pilih Anggota -->
@@ -38,10 +52,15 @@
               <label for="anggota_id" class="form-label mb-0">Anggota Peminjam <span class="text-danger">*</span></label>
               <a href="{{ url_for('anggota_tambah') }}" class="small text-decoration-none fw-bold">+ Tambah Anggota Baru</a>
             </div>
+            <input type="text" id="filterAnggotaSelect" class="form-control form-control-sm mb-2" placeholder="Cari cepat nama atau nomor HP peminjam..." autocomplete="off">
             <select name="anggota_id" id="anggota_id" class="form-select" required>
               <option value="">Pilih Anggota</option>
               {% for a in daftar_anggota %}
-              <option value="{{ a.id }}">{{ a.nama }} ({{ a.no_hp or 'Tanpa Kontak' }})</option>
+              <option
+                value="{{ a.id }}"
+                data-search="{{ (a.nama ~ ' ' ~ (a.no_hp or ''))|lower }}"
+                {% if form_data.get('anggota_id')|string == a.id|string %}selected{% endif %}
+              >{{ a.nama }} ({{ a.no_hp or 'Tanpa Kontak' }})</option>
               {% endfor %}
             </select>
           </div>
@@ -50,18 +69,18 @@
           <div class="row g-2 mb-3">
             <div class="col-6">
               <label for="tgl_pinjam" class="form-label">Tanggal Pinjam <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" id="tgl_pinjam" name="tgl_pinjam" value="{{ tgl_hari_ini }}" required>
+              <input type="date" class="form-control" id="tgl_pinjam" name="tgl_pinjam" value="{{ form_data.get('tgl_pinjam') or tgl_hari_ini }}" required>
             </div>
             <div class="col-6">
               <label for="tgl_kembali" class="form-label">Batas Kembali <span class="text-danger">*</span></label>
-              <input type="date" class="form-control" id="tgl_kembali" name="tgl_kembali" required>
+              <input type="date" class="form-control" id="tgl_kembali" name="tgl_kembali" value="{{ form_data.get('tgl_kembali') or '' }}" required>
             </div>
           </div>
 
           <!-- Catatan -->
           <div class="mb-4">
             <label for="catatan" class="form-label">Catatan Tambahan (Opsional)</label>
-            <textarea class="form-control" id="catatan" name="catatan" rows="2" placeholder="Contoh: Kondisi buku saat dipinjam"></textarea>
+            <textarea class="form-control" id="catatan" name="catatan" rows="2" placeholder="Contoh: Kondisi buku saat dipinjam">{{ form_data.get('catatan') or '' }}</textarea>
           </div>
 
           <div class="d-flex justify-content-between align-items-center">
@@ -90,6 +109,85 @@
       const mm = String(d.getMonth() + 1).padStart(2, '0');
       const dd = String(d.getDate()).padStart(2, '0');
       tglKembali.value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function bindSelectFilter(inputId, selectId) {
+      const input = document.getElementById(inputId);
+      const select = document.getElementById(selectId);
+      if (!input || !select) return;
+
+      const allOptions = Array.from(select.options).slice(1).map(function(opt) {
+        return {
+          value: opt.value,
+          text: opt.text,
+          search: opt.getAttribute("data-search") || opt.text.toLowerCase(),
+          stok: opt.getAttribute("data-stok"),
+          disabled: opt.disabled,
+        };
+      });
+      const placeholderText = select.options[0] ? select.options[0].text : "Pilih...";
+
+      input.addEventListener("input", function() {
+        const kw = this.value.trim().toLowerCase();
+        const prevValue = select.value;
+        select.innerHTML = "";
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = placeholderText;
+        select.appendChild(placeholder);
+
+        const matched = allOptions.filter(function(item) {
+          return !kw || item.search.includes(kw);
+        });
+
+        matched.forEach(function(item) {
+          const opt = document.createElement("option");
+          opt.value = item.value;
+          opt.textContent = item.text;
+          if (item.stok !== null) opt.setAttribute("data-stok", item.stok);
+          if (item.disabled) opt.disabled = true;
+          if (item.value === prevValue) opt.selected = true;
+          select.appendChild(opt);
+        });
+
+        // Jika hasil saringan cuma 1 opsi yang bisa dipilih, langsung pilih otomatis
+        const enabledMatched = matched.filter(function(item) { return !item.disabled; });
+        if (kw && enabledMatched.length === 1) {
+          select.value = enabledMatched[0].value;
+        }
+        select.dispatchEvent(new Event("change"));
+      });
+    }
+
+    bindSelectFilter("filterBukuSelect", "buku_id");
+    bindSelectFilter("filterAnggotaSelect", "anggota_id");
+
+    const bukuSelect = document.getElementById("buku_id");
+    const warningBox = document.getElementById("stokWarningBox");
+    const warningText = document.getElementById("stokWarningText");
+    const stokTerbatasBatas = {{ stok_terbatas_batas|default(2) }};
+
+    function updateStokWarning() {
+      if (!bukuSelect || !warningBox || !warningText) return;
+      const selectedOpt = bukuSelect.options[bukuSelect.selectedIndex];
+      const stokAttr = selectedOpt ? selectedOpt.getAttribute("data-stok") : null;
+      if (!stokAttr) {
+        warningBox.classList.add("d-none");
+        return;
+      }
+      const stokVal = parseInt(stokAttr, 10);
+      if (stokVal <= stokTerbatasBatas) {
+        warningText.textContent = `Stok buku ini tinggal ${stokVal} eksemplar (terbatas). Setelah dipinjam akan tersisa ${stokVal - 1} eksemplar di rak.`;
+        warningBox.classList.remove("d-none");
+      } else {
+        warningBox.classList.add("d-none");
+      }
+    }
+
+    if (bukuSelect) {
+      bukuSelect.addEventListener("change", updateStokWarning);
+      updateStokWarning();
     }
   });
 </script>

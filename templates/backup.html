@@ -40,7 +40,8 @@
           <div>
             <div class="fw-bold text-dark">Database Utama Berjalan</div>
             <div class="text-muted small">Berkas: <code class="text-dark">data/perpustakaan.db</code> &bull; Ukuran:
-              <strong class="tabular-nums text-secondary">{{ db_size }} KB</strong></div>
+              <strong class="tabular-nums text-secondary">{{ db_size }} KB</strong>
+            </div>
           </div>
         </div>
         <div class="text-md-end small text-muted">
@@ -83,7 +84,7 @@
                 <td><span class="badge bg-light text-secondary border tabular-nums">{{ b.size_kb }} KB</span></td>
                 <td class="text-end pe-4">
                   <div class="btn-group btn-group-sm">
-                    <a href="{{ url_for('backup_download', filename=b.filename) }}"
+                    <a href="{{ url_for('backup_download', filename=b.filename) }}" data-desktop-download="true"
                       class="btn btn-secondary-white btn-sm py-1 px-2" title="Unduh ke Flashdisk">
                       <svg class="icon-svg icon-svg-sm text-secondary" viewBox="0 0 24 24">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>

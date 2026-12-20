@@ -2,7 +2,7 @@ import os
 import sys
 import sqlite3
 import shutil
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from werkzeug.security import generate_password_hash
 
 if getattr(sys, "frozen", False):
@@ -100,33 +100,40 @@ def init_db():
                 ("admin", default_password)
             )
 
-        # Seed kategori awal jika kosong
+        # Seed kategori awal sesuai kebutuhan perpustakaan kelurahan jika kosong
         cursor.execute("SELECT COUNT(*) FROM kategori")
         if cursor.fetchone()[0] == 0:
             kategori_awal = [
-                ("Umum",),
                 ("Fiksi & Sastra",),
-                ("Sains & Teknologi",),
                 ("Agama & Budi Pekerti",),
-                ("Sosial & Sejarah",),
-                ("Buku Anak & Cerita Bergambar",),
-                ("Pelajaran & Pendidikan",),
-                ("Referensi & Ensiklopedia",)
+                ("Pertanian & Peternakan",),
+                ("UMKM & Keterampilan",),
+                ("Kesehatan & Keluarga",),
+                ("Buku Anak & Dongeng",),
+                ("Pendidikan & Pengetahuan Umum",),
+                ("Sejarah & Budaya Jawa",),
             ]
             cursor.executemany("INSERT INTO kategori (nama) VALUES (?)", kategori_awal)
 
-        # Seed beberapa buku contoh jika tabel buku kosong
+        # Seed koleksi buku lapangan (termasuk variasi stok aman, stok terbatas=2, sisa 1, dan habis=0)
         cursor.execute("SELECT COUNT(*) FROM buku")
         if cursor.fetchone()[0] == 0:
             cursor.execute("SELECT id, nama FROM kategori")
             kat_map = {row["nama"]: row["id"] for row in cursor.fetchall()}
 
             buku_awal = [
-                ("BK-001", "Laskar Pelangi", "Andrea Hirata", "Bentang Pustaka", 2005, kat_map.get("Fiksi & Sastra"), 3, "Rak A-1"),
-                ("BK-002", "Bumi Manusia", "Pramoedya Ananta Toer", "Hasta Mitra", 1980, kat_map.get("Fiksi & Sastra"), 2, "Rak A-1"),
-                ("BK-003", "Sejarah Lengkap Semarang", "Tim Sejarah", "Pustaka Jateng", 2018, kat_map.get("Sosial & Sejarah"), 2, "Rak B-2"),
-                ("BK-004", "Ensiklopedi Sains Anak", "Dr. H. Siswanto", "Erlangga", 2020, kat_map.get("Buku Anak & Cerita Bergambar"), 4, "Rak C-1"),
-                ("BK-005", "Budi Pekerti dan Akhlak Mulia", "Ahmad Syarif", "Kalam Mulia", 2019, kat_map.get("Agama & Budi Pekerti"), 5, "Rak D-1")
+                ("BK-001", "Laskar Pelangi", "Andrea Hirata", "Bentang Pustaka", 2005, kat_map.get("Fiksi & Sastra"), 4, "Rak A-1"),
+                ("BK-002", "Bumi Manusia", "Pramoedya Ananta Toer", "Lentera Dipantara", 2005, kat_map.get("Fiksi & Sastra"), 2, "Rak A-1"),
+                ("BK-003", "Ensiklopedia Sains Anak Nusantara", "Dr. H. Siswanto", "Erlangga", 2021, kat_map.get("Buku Anak & Dongeng"), 4, "Rak C-1"),
+                ("BK-004", "Budidaya Tanaman Sayur Pekarangan", "Ir. Hendra Wijaya", "AgroMedia Pustaka", 2020, kat_map.get("Pertanian & Peternakan"), 3, "Rak B-1"),
+                ("BK-005", "Panduan Praktis Manajemen UMKM Desa", "Ratna Puspitasari", "Andi Publisher", 2022, kat_map.get("UMKM & Keterampilan"), 3, "Rak B-2"),
+                ("BK-006", "Budi Pekerti dan Akhlak Mulia", "Ahmad Syarif", "Kalam Mulia", 2019, kat_map.get("Agama & Budi Pekerti"), 5, "Rak D-1"),
+                ("BK-007", "Gizi Seimbang untuk Balita dan Ibu", "dr. Sari Wahyuni", "Pustaka Sehat", 2021, kat_map.get("Kesehatan & Keluarga"), 2, "Rak E-1"),
+                ("BK-008", "Sejarah Kota Semarang dan Gunungpati", "Tim Sejarah Jateng", "Pustaka Jawa Tengah", 2019, kat_map.get("Sejarah & Budaya Jawa"), 2, "Rak D-2"),
+                ("BK-009", "Kumpulan Dongeng Anak Pulau Jawa", "Kak Seto", "Gramedia Pustaka", 2018, kat_map.get("Buku Anak & Dongeng"), 1, "Rak C-2"),
+                ("BK-010", "Cara Mudah Mengolah Kompos Organik", "Budi Prasetyo", "Penebar Swadaya", 2020, kat_map.get("Pertanian & Peternakan"), 1, "Rak B-1"),
+                ("BK-011", "Resep Olahan Singkong dan Kue Tradisional", "Ibu Kartini", "Kreasi Dapur", 2021, kat_map.get("UMKM & Keterampilan"), 0, "Rak B-2"),
+                ("BK-012", "Matematika Dasar untuk SD dan SMP", "Drs. Bambang Sutrisno", "Yudhistira", 2020, kat_map.get("Pendidikan & Pengetahuan Umum"), 3, "Rak C-1"),
             ]
             cursor.executemany(
                 """INSERT INTO buku (kode, judul, pengarang, penerbit, tahun, kategori_id, jumlah, rak)
@@ -134,14 +141,46 @@ def init_db():
                 buku_awal
             )
 
-        # Seed contoh anggota jika kosong
+        # Seed warga/anggota Kelurahan Gunungpati jika kosong
         cursor.execute("SELECT COUNT(*) FROM anggota")
         if cursor.fetchone()[0] == 0:
             anggota_awal = [
-                ("Budi Santoso", "RT 02 RW 01 Gunungpati", "081234567890"),
-                ("Siti Aminah", "RT 04 RW 02 Gunungpati", "085678901234")
+                ("Ahmad Fauzi", "Jl. Raya Gunungpati RT 02 RW 01, Kel. Gunungpati", "081325410821"),
+                ("Siti Nurhaliza", "Kampung Sekaran RT 04 RW 02, Kel. Gunungpati", "085741229034"),
+                ("Budi Santoso", "Perum Gunungpati Asri Blok B-4 RT 01 RW 03", "081228945112"),
+                ("Dewi Lestari", "Dusun Ngijo RT 03 RW 02, Kel. Gunungpati", "085290118745"),
+                ("Hendra Kurniawan", "Jl. Kalialang Lama RT 05 RW 01, Kel. Gunungpati", "082136554098"),
+                ("Ratna Sari", "Kampung Mranggen RT 02 RW 04, Kel. Gunungpati", "085866772310"),
+                ("Sugeng Prayitno", "Jl. Sumurrejo RT 01 RW 02, Kel. Gunungpati", "081904512388"),
             ]
             cursor.executemany("INSERT INTO anggota (nama, alamat, no_hp) VALUES (?, ?, ?)", anggota_awal)
+
+        # Seed data sirkulasi peminjaman (aktif normal, aktif terlambat, dan sudah dikembalikan) jika kosong
+        cursor.execute("SELECT COUNT(*) FROM peminjaman")
+        if cursor.fetchone()[0] == 0:
+            cursor.execute("SELECT id, kode FROM buku")
+            buku_map = {row["kode"]: row["id"] for row in cursor.fetchall()}
+            cursor.execute("SELECT id, nama FROM anggota")
+            anggota_map = {row["nama"]: row["id"] for row in cursor.fetchall()}
+
+            hari_ini = date.today()
+            tgl = lambda delta: (hari_ini + timedelta(days=delta)).strftime("%Y-%m-%d")
+
+            sirkulasi_awal = [
+                (buku_map.get("BK-006"), anggota_map.get("Ahmad Fauzi"), tgl(-11), tgl(-4), "dipinjam", "Untuk referensi bacaan warga"),
+                (buku_map.get("BK-007"), anggota_map.get("Dewi Lestari"), tgl(-9), tgl(-2), "dipinjam", "Kegiatan Posyandu RW 02"),
+                (buku_map.get("BK-004"), anggota_map.get("Budi Santoso"), tgl(-2), tgl(5), "dipinjam", "Program KWT RW 03"),
+                (buku_map.get("BK-012"), anggota_map.get("Ratna Sari"), tgl(-1), tgl(6), "dipinjam", "Pendampingan belajar anak"),
+                (buku_map.get("BK-001"), anggota_map.get("Siti Nurhaliza"), tgl(-18), tgl(-11), "kembali", "Dikembalikan dalam kondisi baik"),
+                (buku_map.get("BK-005"), anggota_map.get("Hendra Kurniawan"), tgl(-14), tgl(-7), "kembali", "Sudah dikembalikan lengkap"),
+            ]
+            sirkulasi_valid = [item for item in sirkulasi_awal if item[0] and item[1]]
+            if sirkulasi_valid:
+                cursor.executemany(
+                    """INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    sirkulasi_valid
+                )
 
         conn.commit()
     finally:

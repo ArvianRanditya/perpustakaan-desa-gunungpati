@@ -13,8 +13,12 @@
         <p class="text-muted mb-0 small">Sinkronisasi data massal melalui spreadsheet Excel (.xlsx) atau CSV.</p>
       </div>
       <div>
-        <a href="{{ url_for('export_excel') }}" class="btn btn-primary-blue shadow-sm">
-          <svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+        <a href="{{ url_for('export_excel') }}" data-desktop-download="true" class="btn btn-primary-blue shadow-sm">
+          <svg class="icon-svg" viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
           <span>Export Seluruh Koleksi (.xlsx)</span>
         </a>
       </div>
@@ -25,7 +29,13 @@
     <div class="dash-card mb-4">
       <div class="dash-card-header">
         <h5 class="dash-card-title">
-          <svg class="icon-svg text-primary" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <svg class="icon-svg text-primary" viewBox="0 0 24 24">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
           <span>Laporan Proses Import</span>
         </h5>
       </div>
@@ -85,8 +95,13 @@
             </div>
 
             <div class="mt-4">
-              <a href="{{ url_for('download_template_excel') }}" class="btn btn-secondary-white w-100 py-2 justify-content-center">
-                <svg class="icon-svg text-secondary" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+              <a href="{{ url_for('download_template_excel') }}" data-desktop-download="true"
+                class="btn btn-secondary-white w-100 py-2 justify-content-center">
+                <svg class="icon-svg text-secondary" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
                 <span>Unduh Template (.xlsx)</span>
               </a>
             </div>
@@ -109,11 +124,16 @@
 
               <div class="p-3 bg-light rounded border mb-4 small text-secondary">
                 <div class="fw-semibold text-dark mb-1">Panduan Pengisian:</div>
-                Bila memiliki daftar buku lama di Excel atau buku tulis, Anda dapat menyalin baris data ke template yang telah diunduh di sebelah kiri.
+                Bila memiliki daftar buku lama di Excel atau buku tulis, Anda dapat menyalin baris data ke template yang
+                telah diunduh di sebelah kiri.
               </div>
 
               <button type="submit" class="btn btn-primary-blue w-100 py-2 justify-content-center shadow-sm">
-                <svg class="icon-svg" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                <svg class="icon-svg" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
                 <span>Mulai Import Data</span>
               </button>
             </form>

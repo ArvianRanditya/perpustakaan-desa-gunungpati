@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}Laporan Data Buku{% endblock %}
+{% block page_title %}Laporan Data Buku{% endblock %}
+
+{% block content %}
+<!-- Header Halaman & Tombol Aksi (Non-Print) -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
+  <div>
+    <h3 class="fw-bold text-dark mb-1">Laporan Data Koleksi Buku</h3>
+    <p class="text-muted mb-0 small">Format laporan resmi inventaris buku perpustakaan siap cetak / PDF dan Excel.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('laporan_buku_excel', kategori_id=kategori_id, stok_status=stok_status, q=q) }}" data-desktop-download="true" class="btn btn-secondary-white">
+      <svg class="icon-svg text-success" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+      <span>Export Excel</span>
+    </a>
+    <button type="button" onclick="window.print()" class="btn btn-primary-blue shadow-sm">
+      <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+      <span>Cetak / Simpan PDF</span>
+    </button>
+  </div>
+</div>
+
+<!-- Filter Laporan (Non-Print) -->
+<div class="dash-card mb-4 no-print">
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('laporan_buku') }}" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small fw-semibold mb-1">Kata Kunci Buku</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Kode, judul, pengarang, atau rak...">
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label small fw-semibold mb-1">Kategori</label>
+        <select name="kategori_id" class="form-select form-select-sm">
+          <option value="">Semua Kategori</option>
+          {% for k in kategori %}
+          <option value="{{ k.id }}" {% if kategori_id|string == k.id|string %}selected{% endif %}>{{ k.nama }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label small fw-semibold mb-1">Kondisi Stok</label>
+        <select name="stok_status" class="form-select form-select-sm">
+          <option value="semua" {% if stok_status == 'semua' %}selected{% endif %}>Semua Kondisi Stok</option>
+          <option value="tersedia" {% if stok_status == 'tersedia' %}selected{% endif %}>Dapat Dipinjam (&ge; 2 eks)</option>
+          <option value="terbatas" {% if stok_status == 'terbatas' %}selected{% endif %}>Stok Terbatas (&le; 2 eks)</option>
+          <option value="habis" {% if stok_status == 'habis' %}selected{% endif %}>Stok Habis (0 eks)</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary-blue flex-fill justify-content-center">Terapkan</button>
+        {% if q or kategori_id or stok_status != 'semua' %}
+        <a href="{{ url_for('laporan_buku') }}" class="btn btn-sm btn-secondary-white">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Lembar Laporan Formal -->
+<div class="formal-report-sheet">
+  <!-- Kop Surat Formal -->
+  <div class="kop-surat">
+    <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Logo Kota Semarang" class="kop-logo">
+    <div class="kop-text">
+      <div class="kop-instansi-atas">Pemerintah Kota Semarang &bull; Kecamatan Gunungpati</div>
+      <div class="kop-instansi-utama">Perpustakaan Kelurahan Gunungpati</div>
+      <div class="kop-alamat">Sistem Informasi Perpustakaan &amp; Inventaris Koleksi Buku</div>
+    </div>
+    <div class="kop-logo-spacer d-none d-sm-block" aria-hidden="true"></div>
+  </div>
+
+  <!-- Judul Dokumen -->
+  <div class="report-doc-title">
+    <h4>Laporan Inventaris Data Buku Perpustakaan</h4>
+    <div class="small text-muted">Dicetak pada {{ tanggal_cetak }}</div>
+  </div>
+
+  <!-- Metadata Filter Laporan -->
+  <div class="report-meta-grid">
+    <div><strong>Jenis Laporan:</strong> Data Koleksi Buku</div>
+    <div><strong>Tanggal Cetak:</strong> {{ tanggal_cetak }}</div>
+    <div><strong>Filter Kategori:</strong> {{ kategori_nama_aktif }}</div>
+    <div><strong>Filter Kondisi Stok:</strong> {{ stok_label_aktif }}</div>
+    <div><strong>Kata Kunci:</strong> {{ q if q else '-' }}</div>
+    <div><strong>Petugas Pencetak:</strong> {{ session.get('user') }}</div>
+  </div>
+
+  <!-- Ringkasan Eksekutif -->
+  <div class="report-summary-strip">
+    <div class="report-summary-box">
+      <div class="report-summary-label">Total Judul</div>
+      <div class="report-summary-value">{{ buku|length }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Total Eksemplar</div>
+      <div class="report-summary-value">{{ total_eksemplar }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Stok Terbatas (&le; 2)</div>
+      <div class="report-summary-value">{{ jumlah_terbatas }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Stok Habis (0)</div>
+      <div class="report-summary-value">{{ jumlah_habis }}</div>
+    </div>
+  </div>
+
+  <!-- Tabel Data Buku Formal -->
+  <div class="table-responsive">
+    <table class="table-formal">
+      <thead>
+        <tr>
+          <th style="width: 38px;">No</th>
+          <th style="width: 90px;">Kode</th>
+          <th>Judul Buku</th>
+          <th>Pengarang</th>
+          <th>Penerbit</th>
+          <th style="width: 56px;">Tahun</th>
+          <th>Kategori</th>
+          <th style="width: 78px;">Rak</th>
+          <th style="width: 66px;">Stok</th>
+          <th style="width: 110px;">Keterangan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in buku %}
+        {% set jml = b.jumlah or 0 %}
+        <tr>
+          <td class="text-center tabular-nums">{{ loop.index }}</td>
+          <td class="text-center font-monospace fw-semibold">{{ b.kode }}</td>
+          <td class="fw-semibold">{{ b.judul }}</td>
+          <td>{{ b.pengarang or '-' }}</td>
+          <td>{{ b.penerbit or '-' }}</td>
+          <td class="text-center tabular-nums">{{ b.tahun or '-' }}</td>
+          <td>{{ b.kategori_nama or 'Umum' }}</td>
+          <td class="text-center">{{ b.rak or '-' }}</td>
+          <td class="text-center tabular-nums fw-bold">{{ jml }} eks</td>
+          <td class="text-center">
+            {% if jml <= 0 %}
+              Habis
+            {% elif jml == 1 %}
+              Sisa 1 (Arsip)
+            {% elif jml == 2 %}
+              Stok Terbatas
+            {% else %}
+              Tersedia
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="10" class="text-center py-4 text-muted">Tidak ada data buku yang sesuai dengan filter laporan ini.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if buku %}
+      <tfoot>
+        <tr>
+          <td colspan="8" class="text-end">Total Keseluruhan ({{ buku|length }} Judul Buku)</td>
+          <td class="text-center tabular-nums">{{ total_eksemplar }} eks</td>
+          <td></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Blok Tanda Tangan Resmi -->
+  <div class="signature-section">
+    <div class="signature-box">
+      <div>Gunungpati, {{ tanggal_cetak }}</div>
+      <div class="fw-semibold mt-1">Petugas Perpustakaan Kelurahan Gunungpati,</div>
+      <div class="signature-space"></div>
+      <div class="fw-bold text-decoration-underline">{{ session.get('user') }}</div>
+      <div class="small text-muted">Perpustakaan Kelurahan Gunungpati</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

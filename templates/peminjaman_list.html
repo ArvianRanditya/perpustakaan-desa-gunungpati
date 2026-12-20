@@ -17,22 +17,61 @@
   </div>
 </div>
 
-<!-- Filter Status Tab (Peralihan Cepat Tanpa Refresh) -->
+<!-- Filter Status Tab & Pencarian Peminjaman/Pengembalian -->
 <div class="dash-card mb-4">
-  <div class="p-2 d-flex gap-2">
-    <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'dipinjam' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="dipinjam">
-      <span>Sedang Dipinjam</span>
-    </button>
-    <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'kembali' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="kembali">
-      <span>Sudah Dikembalikan</span>
-    </button>
-    <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'semua' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="semua">
-      <span>Semua Riwayat</span>
-    </button>
+  <div class="p-3 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+    <div class="d-flex flex-wrap gap-2">
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'dipinjam' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="dipinjam">
+        <span>Sedang Dipinjam</span>
+        <span class="ms-1 tabular-nums tab-count" data-count-for="dipinjam">0</span>
+      </button>
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'kembali' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="kembali">
+        <span>Sudah Dikembalikan</span>
+        <span class="ms-1 tabular-nums tab-count" data-count-for="kembali">0</span>
+      </button>
+      <button type="button" class="btn btn-sm tab-filter-btn {% if status_filter == 'semua' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}" data-status="semua">
+        <span>Semua Riwayat</span>
+        <span class="ms-1 tabular-nums tab-count" data-count-for="semua">0</span>
+      </button>
+    </div>
+
+    <form method="GET" action="{{ url_for('peminjaman_list') }}" id="searchPeminjamanForm" class="d-flex flex-grow-1 flex-lg-grow-0 gap-2" style="min-width: 280px; max-width: 460px;">
+      <input type="hidden" name="status" id="statusHiddenInput" value="{{ status_filter }}">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0 text-muted">
+          <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        </span>
+        <input
+          type="text"
+          name="q"
+          id="searchPeminjamanInput"
+          value="{{ q }}"
+          class="form-control border-start-0 ps-0"
+          placeholder="Cari nama peminjam, HP, judul, atau kode buku..."
+          autocomplete="off"
+        >
+      </div>
+      <button type="submit" class="btn btn-sm btn-primary-blue px-3 flex-shrink-0">Cari</button>
+      <a
+        href="{{ url_for('peminjaman_list', status=status_filter) }}"
+        id="resetSearchBtn"
+        class="btn btn-sm btn-secondary-white flex-shrink-0"
+        style="{% if not q %}display: none;{% endif %}"
+      >Reset</a>
+    </form>
   </div>
 </div>
 
 <!-- Tabel Peminjaman -->
+{% if jumlah_terlambat > 0 %}
+<div class="alert alert-warning border-0 shadow-sm d-flex align-items-center gap-2 p-3 mb-4 rounded-3" role="alert" id="lateWarningBanner">
+  <svg class="icon-svg icon-svg-md text-warning-emphasis flex-shrink-0" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+  <div class="small">
+    <strong>Peringatan Keterlambatan:</strong> Terdapat <strong class="tabular-nums">{{ jumlah_terlambat }}</strong> peminjaman aktif melewati batas pengembalian (peringatan denda referensi <strong>{{ denda_per_hari_fmt }}/hari</strong>).
+  </div>
+</div>
+{% endif %}
+
 <div class="dash-card">
   <div class="p-0">
     <div class="table-responsive">
@@ -51,7 +90,11 @@
         </thead>
         <tbody id="peminjamanTableBody">
           {% for p in peminjaman %}
-          <tr class="peminjaman-row" data-status="{{ p.status }}">
+          <tr
+            class="peminjaman-row"
+            data-status="{{ p.status }}"
+            data-search="{{ (p.buku_judul ~ ' ' ~ p.buku_kode ~ ' ' ~ p.anggota_nama ~ ' ' ~ (p.anggota_hp or '') ~ ' ' ~ (p.catatan or '') ~ ' ' ~ p.tgl_pinjam ~ ' ' ~ (p.tgl_kembali or ''))|lower }}"
+          >
             <td class="text-center text-muted small tabular-nums row-number">{{ loop.index }}</td>
             <td>
               <div class="fw-semibold text-dark">{{ p.buku_judul }}</div>
@@ -64,8 +107,13 @@
             <td class="tabular-nums small text-secondary">{{ p.tgl_pinjam }}</td>
             <td class="tabular-nums small">
               <span class="fw-semibold">{{ p.tgl_kembali }}</span>
-              {% if p.status == 'dipinjam' and p.tgl_kembali < today %}
-                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle ms-1" style="font-size: 0.7rem;">Terlambat</span>
+              {% if p.hari_terlambat > 0 %}
+                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle ms-1" style="font-size: 0.7rem;">
+                  Terlambat {{ p.hari_terlambat }} hari
+                </span>
+                <div class="text-danger mt-1 fw-semibold" style="font-size: 0.72rem;">
+                  Warning denda: {{ p.estimasi_denda_fmt }}
+                </div>
               {% endif %}
             </td>
             <td>
@@ -86,7 +134,11 @@
 
                 {% if p.status == 'dipinjam' %}
                 <form method="POST" action="{{ url_for('peminjaman_kembalikan', id=p.id) }}" class="d-inline">
-                  <button type="submit" class="btn btn-sm btn-primary-blue py-1 px-2" onclick="return confirm('Tandai buku ini sudah dikembalikan?')">
+                  <button
+                    type="submit"
+                    class="btn btn-sm btn-primary-blue py-1 px-2"
+                    onclick="return confirm('{% if p.hari_terlambat > 0 %}Peringatan: Buku ini terlambat {{ p.hari_terlambat }} hari (warning denda {{ p.estimasi_denda_fmt }}). Tetap tandai sudah dikembalikan?{% else %}Tandai buku ini sudah dikembalikan?{% endif %}')"
+                  >
                     <svg class="icon-svg icon-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     <span>Kembalikan</span>
                   </button>
@@ -165,12 +217,31 @@ document.addEventListener("DOMContentLoaded", function() {
   const tabButtons = document.querySelectorAll(".tab-filter-btn");
   const rows = document.querySelectorAll(".peminjaman-row");
   const emptyRow = document.getElementById("emptyRow");
+  const searchInput = document.getElementById("searchPeminjamanInput");
+  const statusHiddenInput = document.getElementById("statusHiddenInput");
+  const resetSearchBtn = document.getElementById("resetSearchBtn");
+  const serverQuery = "{{ q|e }}".trim();
+  let activeStatus = "{{ status_filter }}" || "dipinjam";
 
-  function filterPeminjaman(targetStatus) {
+  function applyFilters(targetStatus) {
+    activeStatus = targetStatus;
+    const rawQuery = searchInput ? searchInput.value.trim().toLowerCase() : "";
     let visibleCount = 0;
+    const counts = { dipinjam: 0, kembali: 0, semua: 0 };
+
     rows.forEach(function(row) {
       const rowStatus = row.getAttribute("data-status");
-      if (targetStatus === "semua" || rowStatus === targetStatus) {
+      const rowSearch = row.getAttribute("data-search") || "";
+      const matchesQuery = !rawQuery || rowSearch.includes(rawQuery);
+
+      if (matchesQuery) {
+        counts.semua++;
+        if (rowStatus === "dipinjam") counts.dipinjam++;
+        if (rowStatus === "kembali") counts.kembali++;
+      }
+
+      const matchesStatus = (activeStatus === "semua" || rowStatus === activeStatus);
+      if (matchesQuery && matchesStatus) {
         row.style.display = "";
         visibleCount++;
         const noCol = row.querySelector(".row-number");
@@ -180,12 +251,31 @@ document.addEventListener("DOMContentLoaded", function() {
       }
     });
 
+    document.querySelectorAll(".tab-count").forEach(function(badge) {
+      const key = badge.getAttribute("data-count-for");
+      if (key in counts) badge.textContent = counts[key];
+    });
+
     if (emptyRow) {
       emptyRow.style.display = visibleCount === 0 ? "" : "none";
     }
 
+    const lateBanner = document.getElementById("lateWarningBanner");
+    if (lateBanner) {
+      lateBanner.style.display = (activeStatus === "kembali") ? "none" : "";
+    }
+
+    if (resetSearchBtn) {
+      resetSearchBtn.style.display = (rawQuery || serverQuery) ? "" : "none";
+      resetSearchBtn.href = "{{ url_for('peminjaman_list') }}?status=" + encodeURIComponent(activeStatus);
+    }
+
+    if (statusHiddenInput) {
+      statusHiddenInput.value = activeStatus;
+    }
+
     tabButtons.forEach(function(btn) {
-      if (btn.getAttribute("data-status") === targetStatus) {
+      if (btn.getAttribute("data-status") === activeStatus) {
         btn.classList.remove("btn-secondary-white");
         btn.classList.add("btn-primary-blue");
       } else {
@@ -196,21 +286,33 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // Update URL tanpa memicu jumping reload
     const url = new URL(window.location.href);
-    url.searchParams.set("status", targetStatus);
+    url.searchParams.set("status", activeStatus);
+    if (rawQuery) {
+      url.searchParams.set("q", searchInput.value.trim());
+    } else if (!serverQuery) {
+      url.searchParams.delete("q");
+    }
     window.history.replaceState(null, "", url.toString());
   }
 
   tabButtons.forEach(function(btn) {
     btn.addEventListener("click", function() {
-      const target = this.getAttribute("data-status");
-      filterPeminjaman(target);
+      applyFilters(this.getAttribute("data-status"));
     });
   });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", function() {
+      // Jika halaman sebelumnya dimuat dengan query server (?q=...) dan kotak dikosongkan,
+      // kembalikan daftar lengkap via URL bersih hanya saat form di-reset/submit.
+      applyFilters(activeStatus);
+    });
+  }
 
   // Terapkan filter awal sesuai parameter query status
   const currentParams = new URLSearchParams(window.location.search);
   const initialStatus = currentParams.get("status") || "{{ status_filter }}" || "dipinjam";
-  filterPeminjaman(initialStatus);
+  applyFilters(initialStatus);
 });
 </script>
 {% endblock %}

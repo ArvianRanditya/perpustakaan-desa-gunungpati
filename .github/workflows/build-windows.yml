@@ -81,12 +81,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v1.0.0"
+          $tag = "v1.1.0"
           $exists = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" --clobber
           } else {
             gh release create $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" `
-              --title "SIPERPUS Gunungpati v1.0.0 (Windows)" `
-              --notes "Paket aplikasi desktop Windows siap pakai (tidak perlu install Python). Ekstrak Perpustakaan-Gunungpati-Windows.zip lalu jalankan Perpustakaan-Gunungpati.exe, atau unduh langsung file Perpustakaan-Gunungpati.exe."
+              --title "SIPERPUS Gunungpati v1.1.0 (Windows)" `
+              --notes "Pembaruan v1.1.0: pencarian di peminjaman & pengembalian, warning denda keterlambatan, aturan & warning stok buku, laporan inventaris & sirkulasi formal (PDF/Excel), data awal realistis Kelurahan Gunungpati, serta perbaikan ekspor .xlsx pada aplikasi desktop."
           }

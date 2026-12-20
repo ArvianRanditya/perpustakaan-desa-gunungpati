@@ -1,5 +1,6 @@
 import os
 import sys
+import base64
 import socket
 import sqlite3
 import shutil
@@ -21,6 +22,7 @@ from flask import (
     g
 )
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 
 import database
 from database import create_backup, list_backups, restore_backup, BACKUP_DIR, DB_PATH
@@ -180,7 +182,7 @@ def dashboard():
     """).fetchall()
 
     # Peminjaman aktif / mendekati jatuh tempo
-    peminjaman_aktif = db.execute("""
+    peminjaman_aktif_rows = db.execute("""
         SELECT p.*, b.judul as buku_judul, b.kode as buku_kode, a.nama as anggota_nama, a.no_hp
         FROM peminjaman p
         JOIN buku b ON p.buku_id = b.id
@@ -188,6 +190,7 @@ def dashboard():
         WHERE p.status = 'dipinjam'
         ORDER BY p.tgl_kembali ASC LIMIT 5
     """).fetchall()
+    peminjaman_aktif = enrich_peminjaman_rows(peminjaman_aktif_rows)
 
     # Rekap kategori
     rekap_kategori = db.execute("""
@@ -584,23 +587,119 @@ def anggota_hapus(id):
 # PEMINJAMAN & PENGEMBALIAN BUKU
 # -------------------------------------------------------------------------
 
-@app.route("/peminjaman")
-@login_required
-def peminjaman_list():
-    status_filter = request.args.get("status", "dipinjam")
-    db = get_db()
+DENDA_PER_HARI = int(os.environ.get("DENDA_PER_HARI", 1000))
+MIN_STOK_PINJAM = 2  # Minimal harus ada 2 eksemplar agar tersisa minimal 1 di perpustakaan
+STOK_TERBATAS_BATAS = 2  # Peringatan stok terbatas jika stok <= 2
+
+
+def adjust_book_stock(db, buku_id, delta):
+    """Menambah atau mengurangi stok buku secara aman."""
+    if delta < 0:
+        cur = db.execute(
+            "UPDATE buku SET jumlah = jumlah + ? WHERE id = ? AND jumlah >= ?",
+            (delta, buku_id, abs(delta)),
+        )
+        return cur.rowcount > 0
+    cur = db.execute("UPDATE buku SET jumlah = jumlah + ? WHERE id = ?", (delta, buku_id))
+    return cur.rowcount > 0
+
+
+def hitung_keterlambatan(tgl_kembali_str, ref_date=None):
+    """Menghitung jumlah hari terlambat dan estimasi denda warning dari tanggal jatuh tempo."""
+    if not tgl_kembali_str:
+        return 0, 0
+    try:
+        due_date = datetime.strptime(str(tgl_kembali_str)[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return 0, 0
+    today_date = ref_date or date.today()
+    hari_terlambat = (today_date - due_date).days
+    if hari_terlambat <= 0:
+        return 0, 0
+    return hari_terlambat, hari_terlambat * DENDA_PER_HARI
+
+
+def format_rupiah(nominal):
+    """Memformat angka bulat menjadi string Rupiah sederhana."""
+    return f"Rp {nominal:,}".replace(",", ".")
+
+
+def enrich_peminjaman_rows(rows, ref_date=None):
+    """Memperkaya baris peminjaman dengan info hari terlambat & warning denda."""
+    enriched = []
+    for row in rows:
+        item = dict(row)
+        if item.get("status") == "dipinjam":
+            hari, denda = hitung_keterlambatan(item.get("tgl_kembali"), ref_date=ref_date)
+        else:
+            hari, denda = 0, 0
+        item["hari_terlambat"] = hari
+        item["estimasi_denda"] = denda
+        item["estimasi_denda_fmt"] = format_rupiah(denda) if denda > 0 else ""
+        enriched.append(item)
+    return enriched
+
+def query_filtered_peminjaman(db, q="", status_filter="semua", tgl_dari="", tgl_sampai=""):
+    """Mengambil data sirkulasi peminjaman terfilter beserta info keterlambatan."""
     query = """
-        SELECT p.*, b.judul as buku_judul, b.kode as buku_kode, 
+        SELECT p.*, b.judul as buku_judul, b.kode as buku_kode,
                a.nama as anggota_nama, a.no_hp as anggota_hp
         FROM peminjaman p
         JOIN buku b ON p.buku_id = b.id
         JOIN anggota a ON p.anggota_id = a.id
-        ORDER BY p.id DESC
+        WHERE 1=1
     """
-    peminjaman = db.execute(query).fetchall()
+    params = []
+    if status_filter in ["dipinjam", "kembali"]:
+        query += " AND p.status = ?"
+        params.append(status_filter)
+    if q:
+        like_q = f"%{q}%"
+        query += """
+            AND (
+                b.judul LIKE ?
+                OR b.kode LIKE ?
+                OR a.nama LIKE ?
+                OR COALESCE(a.no_hp, '') LIKE ?
+                OR COALESCE(p.catatan, '') LIKE ?
+                OR p.tgl_pinjam LIKE ?
+                OR COALESCE(p.tgl_kembali, '') LIKE ?
+            )
+        """
+        params.extend([like_q, like_q, like_q, like_q, like_q, like_q, like_q])
+    if tgl_dari:
+        query += " AND p.tgl_pinjam >= ?"
+        params.append(tgl_dari)
+    if tgl_sampai:
+        query += " AND p.tgl_pinjam <= ?"
+        params.append(tgl_sampai)
+
+    query += " ORDER BY p.id DESC"
+    rows = db.execute(query, params).fetchall()
+    return enrich_peminjaman_rows(rows)
+
+
+@app.route("/peminjaman")
+@login_required
+def peminjaman_list():
+    status_filter = request.args.get("status", "dipinjam")
+    if status_filter not in ["dipinjam", "kembali", "semua"]:
+        status_filter = "dipinjam"
+    q = request.args.get("q", "").strip()
+    db = get_db()
+    peminjaman = query_filtered_peminjaman(db, q=q, status_filter="semua")
+    jumlah_terlambat = sum(1 for item in peminjaman if item["hari_terlambat"] > 0)
     today = date.today().strftime("%Y-%m-%d")
 
-    return render_template("peminjaman_list.html", peminjaman=peminjaman, status_filter=status_filter, today=today)
+    return render_template(
+        "peminjaman_list.html",
+        peminjaman=peminjaman,
+        status_filter=status_filter,
+        q=q,
+        today=today,
+        jumlah_terlambat=jumlah_terlambat,
+        denda_per_hari_fmt=format_rupiah(DENDA_PER_HARI),
+    )
 
 
 @app.route("/peminjaman/tambah", methods=["GET", "POST"])
@@ -617,14 +716,41 @@ def peminjaman_tambah():
         if not buku_id or not anggota_id or not tgl_kembali:
             flash("Semua kolom bertanda bintang wajib diisi!", "danger")
         else:
-            db.execute(
-                """INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan)
-                   VALUES (?, ?, ?, ?, 'dipinjam', ?)""",
-                (buku_id, anggota_id, tgl_pinjam, tgl_kembali, catatan)
-            )
-            db.commit()
-            flash("Pencatatan peminjaman berhasil disimpan!", "success")
-            return redirect(url_for("peminjaman_list"))
+            buku = db.execute("SELECT id, judul, jumlah FROM buku WHERE id = ?", (buku_id,)).fetchone()
+            if not buku:
+                flash("Buku yang dipilih tidak ditemukan!", "danger")
+            elif (buku["jumlah"] or 0) <= 0:
+                flash(f"Buku '{buku['judul']}' tidak dapat dipinjam karena stok habis (0 eksemplar).", "danger")
+            elif buku["jumlah"] < MIN_STOK_PINJAM:
+                flash(
+                    f"Buku '{buku['judul']}' tidak dapat dipinjam karena stok tinggal {buku['jumlah']} eksemplar "
+                    f"(minimal harus tersisa 1 eksemplar di perpustakaan).",
+                    "danger",
+                )
+            else:
+                updated = adjust_book_stock(db, buku["id"], -1)
+                if not updated:
+                    flash(f"Stok buku '{buku['judul']}' tidak mencukupi untuk dipinjam.", "danger")
+                else:
+                    db.execute(
+                        """INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan)
+                           VALUES (?, ?, ?, ?, 'dipinjam', ?)""",
+                        (buku["id"], anggota_id, tgl_pinjam, tgl_kembali, catatan),
+                    )
+                    db.commit()
+                    sisa_stok = buku["jumlah"] - 1
+                    if sisa_stok <= 1:
+                        flash(
+                            f"Pencatatan peminjaman '{buku['judul']}' disimpan. "
+                            f"Warning stok terbatas: sisa stok sekarang tinggal {sisa_stok} eksemplar (tidak dapat dipinjam lagi sebelum dikembalikan).",
+                            "warning",
+                        )
+                    else:
+                        flash(
+                            f"Pencatatan peminjaman berhasil disimpan! Sisa stok '{buku['judul']}': {sisa_stok} eksemplar.",
+                            "success",
+                        )
+                    return redirect(url_for("peminjaman_list"))
 
     daftar_buku = db.execute("SELECT id, kode, judul, jumlah FROM buku ORDER BY judul ASC").fetchall()
     daftar_anggota = db.execute("SELECT id, nama, no_hp FROM anggota ORDER BY nama ASC").fetchall()
@@ -634,7 +760,10 @@ def peminjaman_tambah():
         "peminjaman_form.html",
         daftar_buku=daftar_buku,
         daftar_anggota=daftar_anggota,
-        tgl_hari_ini=tgl_hari_ini
+        tgl_hari_ini=tgl_hari_ini,
+        form_data=request.form if request.method == "POST" else {},
+        min_stok_pinjam=MIN_STOK_PINJAM,
+        stok_terbatas_batas=STOK_TERBATAS_BATAS,
     )
 
 
@@ -642,11 +771,29 @@ def peminjaman_tambah():
 @login_required
 def peminjaman_kembalikan(id):
     db = get_db()
-    p = db.execute("SELECT * FROM peminjaman WHERE id = ?", (id,)).fetchone()
+    p = db.execute(
+        """SELECT p.*, b.judul as buku_judul
+           FROM peminjaman p
+           LEFT JOIN buku b ON p.buku_id = b.id
+           WHERE p.id = ?""",
+        (id,),
+    ).fetchone()
     if p and p["status"] == "dipinjam":
+        hari_terlambat, estimasi_denda = hitung_keterlambatan(p["tgl_kembali"])
         db.execute("UPDATE peminjaman SET status = 'kembali' WHERE id = ?", (id,))
+        if p["buku_id"]:
+            adjust_book_stock(db, p["buku_id"], 1)
         db.commit()
-        flash("Buku telah berhasil ditandai sebagai dikembalikan!", "success")
+        buku_info = db.execute("SELECT jumlah FROM buku WHERE id = ?", (p["buku_id"],)).fetchone()
+        stok_teks = f" Stok '{p['buku_judul']}' kini {buku_info['jumlah']} eksemplar." if buku_info else ""
+        if hari_terlambat > 0:
+            flash(
+                f"Buku berhasil dikembalikan, namun tercatat terlambat {hari_terlambat} hari "
+                f"(Warning denda keterlambatan: {format_rupiah(estimasi_denda)}).{stok_teks}",
+                "warning",
+            )
+        else:
+            flash(f"Buku telah berhasil ditandai sebagai dikembalikan!{stok_teks}", "success")
     else:
         flash("Data peminjaman tidak valid atau sudah dikembalikan.", "warning")
     return redirect(url_for("peminjaman_list"))
@@ -658,9 +805,32 @@ def peminjaman_edit(id):
     tgl_kembali = request.form.get("tgl_kembali")
     catatan = request.form.get("catatan", "").strip()
     status = request.form.get("status", "dipinjam")
+    if status not in ["dipinjam", "kembali"]:
+        status = "dipinjam"
 
     db = get_db()
+    existing = db.execute("SELECT * FROM peminjaman WHERE id = ?", (id,)).fetchone()
+    if not existing:
+        flash("Data peminjaman tidak ditemukan.", "danger")
+        return redirect(url_for("peminjaman_list"))
+
     try:
+        old_status = existing["status"]
+        if old_status != status and existing["buku_id"]:
+            if old_status == "dipinjam" and status == "kembali":
+                adjust_book_stock(db, existing["buku_id"], 1)
+            elif old_status == "kembali" and status == "dipinjam":
+                buku = db.execute("SELECT id, judul, jumlah FROM buku WHERE id = ?", (existing["buku_id"],)).fetchone()
+                if not buku or (buku["jumlah"] or 0) < MIN_STOK_PINJAM:
+                    sisa = buku["jumlah"] if buku else 0
+                    flash(
+                        f"Status tidak dapat diubah ke Dipinjam karena stok '{buku['judul'] if buku else ''}' "
+                        f"tersisa {sisa} eksemplar (minimal {MIN_STOK_PINJAM} eksemplar untuk dipinjam).",
+                        "danger",
+                    )
+                    return redirect(url_for("peminjaman_list"))
+                adjust_book_stock(db, existing["buku_id"], -1)
+
         db.execute(
             "UPDATE peminjaman SET tgl_kembali = ?, catatan = ?, status = ? WHERE id = ?",
             (tgl_kembali, catatan, status, id)
@@ -671,6 +841,213 @@ def peminjaman_edit(id):
         flash(f"Gagal memperbarui peminjaman: {str(e)}", "danger")
 
     return redirect(url_for("peminjaman_list"))
+
+
+BULAN_INDONESIA = [
+    "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+]
+
+
+def format_tanggal_indonesia(tgl_obj=None):
+    """Memformat objek tanggal menjadi format formal Indonesia (contoh: 17 Desember 2026)."""
+    d = tgl_obj or date.today()
+    return f"{d.day} {BULAN_INDONESIA[d.month]} {d.year}"
+
+
+def query_filtered_buku(db, q="", kategori_id="", stok_status="semua"):
+    """Mengambil data buku terfilter untuk katalog maupun laporan formal."""
+    query = """
+        SELECT b.*, k.nama as kategori_nama
+        FROM buku b
+        LEFT JOIN kategori k ON b.kategori_id = k.id
+        WHERE 1=1
+    """
+    params = []
+    if q:
+        like_q = f"%{q}%"
+        query += " AND (b.judul LIKE ? OR b.kode LIKE ? OR COALESCE(b.pengarang, '') LIKE ? OR COALESCE(b.penerbit, '') LIKE ? OR COALESCE(b.rak, '') LIKE ?)"
+        params.extend([like_q, like_q, like_q, like_q, like_q])
+    if kategori_id:
+        query += " AND b.kategori_id = ?"
+        params.append(kategori_id)
+    if stok_status == "tersedia":
+        query += " AND COALESCE(b.jumlah, 0) >= ?"
+        params.append(MIN_STOK_PINJAM)
+    elif stok_status == "terbatas":
+        query += " AND COALESCE(b.jumlah, 0) > 0 AND COALESCE(b.jumlah, 0) <= ?"
+        params.append(STOK_TERBATAS_BATAS)
+    elif stok_status == "habis":
+        query += " AND COALESCE(b.jumlah, 0) <= 0"
+    query += " ORDER BY COALESCE(k.nama, 'Umum') ASC, b.kode ASC"
+    return db.execute(query, params).fetchall()
+
+
+# -------------------------------------------------------------------------
+# LAPORAN RESMI PERPUSTAKAAN
+# -------------------------------------------------------------------------
+
+@app.route("/laporan/buku")
+@login_required
+def laporan_buku():
+    q = request.args.get("q", "").strip()
+    kategori_id = request.args.get("kategori_id", "").strip()
+    stok_status = request.args.get("stok_status", "semua").strip()
+    if stok_status not in ["semua", "tersedia", "terbatas", "habis"]:
+        stok_status = "semua"
+
+    db = get_db()
+    buku = query_filtered_buku(db, q=q, kategori_id=kategori_id, stok_status=stok_status)
+    kategori = db.execute("SELECT * FROM kategori ORDER BY nama ASC").fetchall()
+
+    kategori_nama_aktif = "Semua Kategori"
+    if kategori_id:
+        kat_row = db.execute("SELECT nama FROM kategori WHERE id = ?", (kategori_id,)).fetchone()
+        if kat_row:
+            kategori_nama_aktif = kat_row["nama"]
+
+    stok_label_map = {
+        "semua": "Semua Kondisi Stok",
+        "tersedia": "Dapat Dipinjam (>= 2 eks)",
+        "terbatas": "Stok Terbatas (1 - 2 eks)",
+        "habis": "Stok Habis (0 eks)",
+    }
+
+    total_eksemplar = sum((b["jumlah"] or 0) for b in buku)
+    jumlah_habis = sum(1 for b in buku if (b["jumlah"] or 0) <= 0)
+    jumlah_terbatas = sum(1 for b in buku if 0 < (b["jumlah"] or 0) <= STOK_TERBATAS_BATAS)
+
+    return render_template(
+        "laporan_buku.html",
+        buku=buku,
+        kategori=kategori,
+        q=q,
+        kategori_id=kategori_id,
+        stok_status=stok_status,
+        kategori_nama_aktif=kategori_nama_aktif,
+        stok_label_aktif=stok_label_map[stok_status],
+        total_eksemplar=total_eksemplar,
+        jumlah_habis=jumlah_habis,
+        jumlah_terbatas=jumlah_terbatas,
+        tanggal_cetak=format_tanggal_indonesia(),
+    )
+
+
+@app.route("/laporan/buku/excel")
+@login_required
+def laporan_buku_excel():
+    q = request.args.get("q", "").strip()
+    kategori_id = request.args.get("kategori_id", "").strip()
+    stok_status = request.args.get("stok_status", "semua").strip()
+    if stok_status not in ["semua", "tersedia", "terbatas", "habis"]:
+        stok_status = "semua"
+
+    db = get_db()
+    buku = query_filtered_buku(db, q=q, kategori_id=kategori_id, stok_status=stok_status)
+    excel_stream = excel_utils.export_buku_to_excel(buku)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M")
+    filename = f"laporan_data_buku_gunungpati_{timestamp}.xlsx"
+
+    return send_file(
+        excel_stream,
+        as_attachment=True,
+        download_name=filename,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+SIRKULASI_REPORT_META = {
+    "semua": {
+        "judul": "Laporan Peminjaman Buku Perpustakaan",
+        "subjudul": "Rekapitulasi Seluruh Transaksi Peminjaman & Pengembalian",
+        "label": "Semua Peminjaman (Riwayat Lengkap)",
+        "file_slug": "laporan_peminjaman_buku",
+    },
+    "kembali": {
+        "judul": "Laporan Buku Sudah Dikembalikan",
+        "subjudul": "Daftar Transaksi Peminjaman yang Telah Dikembalikan",
+        "label": "Buku Sudah Dikembalikan",
+        "file_slug": "laporan_sudah_dikembalikan",
+    },
+    "dipinjam": {
+        "judul": "Laporan Buku yang Belum Dikembalikan",
+        "subjudul": "Daftar Buku Sedang Dipinjam / Belum Kembali ke Perpustakaan",
+        "label": "Buku Belum Dikembalikan",
+        "file_slug": "laporan_belum_dikembalikan",
+    },
+}
+
+
+def resolve_jenis_sirkulasi(raw_jenis):
+    """Menormalisasi parameter jenis laporan sirkulasi."""
+    mapping = {
+        "semua": "semua",
+        "peminjaman": "semua",
+        "kembali": "kembali",
+        "dikembalikan": "kembali",
+        "dipinjam": "dipinjam",
+        "belum_kembali": "dipinjam",
+        "belum_dikembalikan": "dipinjam",
+    }
+    return mapping.get((raw_jenis or "").strip().lower(), "semua")
+
+
+@app.route("/laporan/sirkulasi")
+@login_required
+def laporan_sirkulasi():
+    jenis = resolve_jenis_sirkulasi(request.args.get("jenis", "semua"))
+    q = request.args.get("q", "").strip()
+    tgl_dari = request.args.get("tgl_dari", "").strip()
+    tgl_sampai = request.args.get("tgl_sampai", "").strip()
+
+    db = get_db()
+    semua_terfilter = query_filtered_peminjaman(db, q=q, status_filter="semua", tgl_dari=tgl_dari, tgl_sampai=tgl_sampai)
+    if jenis == "semua":
+        peminjaman = semua_terfilter
+    else:
+        peminjaman = [item for item in semua_terfilter if item["status"] == jenis]
+
+    total_belum_kembali = sum(1 for item in semua_terfilter if item["status"] == "dipinjam")
+    total_sudah_kembali = sum(1 for item in semua_terfilter if item["status"] == "kembali")
+    total_terlambat = sum(1 for item in peminjaman if item["hari_terlambat"] > 0)
+
+    return render_template(
+        "laporan_sirkulasi.html",
+        peminjaman=peminjaman,
+        jenis=jenis,
+        report_meta=SIRKULASI_REPORT_META[jenis],
+        q=q,
+        tgl_dari=tgl_dari,
+        tgl_sampai=tgl_sampai,
+        total_semua=len(semua_terfilter),
+        total_belum_kembali=total_belum_kembali,
+        total_sudah_kembali=total_sudah_kembali,
+        total_terlambat=total_terlambat,
+        tanggal_cetak=format_tanggal_indonesia(),
+    )
+
+
+@app.route("/laporan/sirkulasi/excel")
+@login_required
+def laporan_sirkulasi_excel():
+    jenis = resolve_jenis_sirkulasi(request.args.get("jenis", "semua"))
+    q = request.args.get("q", "").strip()
+    tgl_dari = request.args.get("tgl_dari", "").strip()
+    tgl_sampai = request.args.get("tgl_sampai", "").strip()
+
+    db = get_db()
+    peminjaman = query_filtered_peminjaman(db, q=q, status_filter=jenis, tgl_dari=tgl_dari, tgl_sampai=tgl_sampai)
+    meta = SIRKULASI_REPORT_META[jenis]
+    excel_stream = excel_utils.export_peminjaman_to_excel(peminjaman, sheet_title=meta["label"])
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M")
+    filename = f"{meta['file_slug']}_{timestamp}.xlsx"
+
+    return send_file(
+        excel_stream,
+        as_attachment=True,
+        download_name=filename,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
 
 # -------------------------------------------------------------------------
@@ -770,7 +1147,11 @@ def backup_buat():
 @app.route("/backup/download/<filename>")
 @login_required
 def backup_download(filename):
-    file_path = os.path.join(BACKUP_DIR, filename)
+    safe_name = os.path.basename(filename)
+    if safe_name != filename or not safe_name.endswith(".db"):
+        flash("Nama file backup tidak valid!", "danger")
+        return redirect(url_for("backup_page"))
+    file_path = os.path.join(BACKUP_DIR, safe_name)
     if os.path.exists(file_path):
         return send_file(file_path, as_attachment=True)
     flash("File backup tidak ditemukan!", "danger")
@@ -780,12 +1161,35 @@ def backup_download(filename):
 @app.route("/backup/restore/<filename>", methods=["POST"])
 @login_required
 def backup_pulihkan(filename):
-    success = restore_backup(filename)
+    safe_name = os.path.basename(filename)
+    if safe_name != filename or not safe_name.endswith(".db"):
+        flash("Nama file backup tidak valid!", "danger")
+        return redirect(url_for("backup_page"))
+    success = restore_backup(safe_name)
     if success:
-        flash(f"Database berhasil dipulihkan dari cadangan '{filename}'.", "success")
+        flash(f"Database berhasil dipulihkan dari cadangan '{safe_name}'.", "success")
     else:
         flash("Gagal memulihkan database. File tidak ditemukan.", "danger")
     return redirect(url_for("backup_page"))
+
+
+def is_valid_siperpus_db(db_file_path):
+    """Memastikan file .db benar-benar SQLite3 valid dengan tabel inti SIPERPUS."""
+    try:
+        with open(db_file_path, "rb") as f:
+            if f.read(16) != b"SQLite format 3\x00":
+                return False
+        conn = sqlite3.connect(db_file_path)
+        try:
+            tables = {
+                row[0]
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            }
+            return {"users", "kategori", "buku", "anggota", "peminjaman"}.issubset(tables)
+        finally:
+            conn.close()
+    except Exception:
+        return False
 
 
 @app.route("/backup/upload-restore", methods=["POST"])
@@ -796,19 +1200,27 @@ def backup_upload_restore():
         return redirect(url_for("backup_page"))
 
     file = request.files["backup_file"]
-    if not file.filename.endswith(".db"):
+    orig_name = secure_filename(file.filename or "")
+    if not orig_name.lower().endswith(".db"):
         flash("File harus berformat SQLite Database (.db)!", "danger")
         return redirect(url_for("backup_page"))
 
-    # Simpan ke folder backup
+    # Simpan sementara ke folder backup lalu validasi struktur SQLite sebelum restore
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    target_name = f"uploaded_{timestamp}_{file.filename}"
+    target_name = f"uploaded_{timestamp}_{orig_name}"
     target_path = os.path.join(BACKUP_DIR, target_name)
     file.save(target_path)
 
-    # Pulihkan dari file ini
+    if not is_valid_siperpus_db(target_path):
+        try:
+            os.remove(target_path)
+        except OSError:
+            pass
+        flash("File .db tidak valid atau bukan database SIPERPUS Gunungpati!", "danger")
+        return redirect(url_for("backup_page"))
+
     restore_backup(target_name)
-    flash(f"Database berhasil dipulihkan dari file '{file.filename}'.", "success")
+    flash(f"Database berhasil dipulihkan dari file '{orig_name}'.", "success")
     return redirect(url_for("backup_page"))
 
 
@@ -843,6 +1255,47 @@ def run_web_mode():
     app.run(host="127.0.0.1", port=PORT, debug=False)
 
 
+class DesktopApi:
+    """Bridge JS->Python agar unduhan file di jendela desktop tetap membawa session login."""
+
+    def __init__(self):
+        self.window = None
+
+    def save_file_base64(self, filename, b64_data):
+        if not self.window:
+            return {"ok": False, "error": "Jendela aplikasi belum siap."}
+        import webview
+
+        safe_name = os.path.basename(filename or "unduhan.xlsx")
+        ext = os.path.splitext(safe_name)[1].lower()
+        if ext == ".xlsx":
+            file_types = ("Excel Workbook (*.xlsx)",)
+        elif ext == ".db":
+            file_types = ("SQLite Database (*.db)",)
+        else:
+            file_types = ("All files (*.*)",)
+
+        downloads_dir = os.path.expanduser("~/Downloads")
+        initial_dir = downloads_dir if os.path.isdir(downloads_dir) else ""
+        target = self.window.create_file_dialog(
+            webview.FileDialog.SAVE,
+            directory=initial_dir,
+            save_filename=safe_name,
+            file_types=file_types,
+        )
+        if not target:
+            return {"ok": False, "cancelled": True}
+
+        save_path = target[0] if isinstance(target, (list, tuple)) else target
+        if ext and not save_path.lower().endswith(ext):
+            save_path = f"{save_path}{ext}"
+
+        raw_bytes = base64.b64decode(b64_data)
+        with open(save_path, "wb") as f:
+            f.write(raw_bytes)
+        return {"ok": True, "path": save_path}
+
+
 def run_desktop_mode():
     import webview
     from werkzeug.serving import make_server
@@ -853,14 +1306,17 @@ def run_desktop_mode():
     server_thread.start()
 
     webview.settings["ALLOW_DOWNLOADS"] = True
-    webview.create_window(
+    api = DesktopApi()
+    window = webview.create_window(
         title="SIPERPUS - Perpustakaan Kelurahan Gunungpati",
         url=f"http://127.0.0.1:{server_port}",
+        js_api=api,
         width=1280,
         height=820,
         min_size=(960, 640),
         text_select=True,
     )
+    api.window = window
     try:
         webview.start(private_mode=False)
     finally:

@@ -104,9 +104,26 @@
             </td>
             <td class="tabular-nums small text-secondary">{{ b.tahun or '-' }}</td>
             <td class="text-center">
-              <span class="badge {% if b.jumlah > 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} px-2 py-1 tabular-nums small">
-                {{ b.jumlah }} eks
-              </span>
+              {% if b.jumlah <= 0 %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 tabular-nums small">
+                  0 eks
+                </span>
+                <div class="text-danger mt-1 fw-semibold" style="font-size: 0.7rem;">Habis</div>
+              {% elif b.jumlah == 1 %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">
+                  1 eks
+                </span>
+                <div class="text-warning-emphasis mt-1 fw-semibold" style="font-size: 0.7rem;">Stok 1 (Tidak dipinjam)</div>
+              {% elif b.jumlah == 2 %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">
+                  2 eks
+                </span>
+                <div class="text-warning-emphasis mt-1" style="font-size: 0.7rem;">Terbatas</div>
+              {% else %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 tabular-nums small">
+                  {{ b.jumlah }} eks
+                </span>
+              {% endif %}
             </td>
             <td>
               <span class="small text-secondary fw-medium">{{ b.rak or '-' }}</span>

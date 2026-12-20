@@ -788,6 +788,23 @@ body {
   transform: scale(0.98);
 }
 
+.tab-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+}
+
+.btn-primary-blue .tab-count {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.btn-secondary-white .tab-count {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
 /* Vector SVG Helpers */
 .icon-svg {
   width: 1rem;
@@ -860,14 +877,214 @@ body {
 }
 
 /* ==========================================================================
+   Formal Report Layout (Laporan Buku & Laporan Sirkulasi)
+   ========================================================================== */
+.formal-report-sheet {
+  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 32px 36px;
+  box-shadow: var(--shadow-card);
+  color: #0f172a;
+}
+
+.kop-surat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 3px double #0f172a;
+  margin-bottom: 20px;
+}
+
+.kop-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.kop-logo-spacer {
+  width: 68px;
+  flex-shrink: 0;
+}
+
+.kop-text {
+  flex: 1;
+  text-align: center;
+  line-height: 1.3;
+}
+
+.kop-instansi-atas {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kop-instansi-utama {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.kop-alamat {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 3px;
+}
+
+.report-doc-title {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.report-doc-title h4 {
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+  margin-bottom: 4px;
+}
+
+.report-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  font-size: 0.84rem;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.report-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.report-summary-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: #ffffff;
+}
+
+.report-summary-label {
+  font-size: 0.74rem;
+  color: #475569;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.report-summary-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-formal {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.table-formal th,
+.table-formal td {
+  border: 1px solid #334155;
+  padding: 7px 9px;
+  vertical-align: middle;
+}
+
+.table-formal thead th {
+  background-color: #e2e8f0;
+  color: #0f172a;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+}
+
+.table-formal tfoot td {
+  background-color: #f1f5f9;
+  font-weight: 700;
+}
+
+.signature-section {
+  margin-top: 32px;
+  display: flex;
+  justify-content: flex-end;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.signature-box {
+  width: 260px;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.signature-space {
+  height: 68px;
+}
+
+@media (max-width: 767.98px) {
+  .formal-report-sheet {
+    padding: 18px 16px;
+  }
+  .report-meta-grid,
+  .report-summary-strip {
+    grid-template-columns: 1fr;
+  }
+  .kop-logo {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* ==========================================================================
    Print Mode Reset
    ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
 @media print {
-  html, body, .app-wrapper, .app-main {
+  html, body, .app-wrapper, .app-main, .app-content {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
     height: auto !important;
     overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .app-sidebar, .app-topbar, .sidebar-backdrop, .no-print, .sidebar-toggle-btn {
     display: none !important;
+  }
+  .formal-report-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .table-formal thead {
+    display: table-header-group;
+  }
+  .table-formal tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .kop-logo-spacer {
+    display: block !important;
   }
 }

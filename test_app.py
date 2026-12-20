@@ -279,6 +279,404 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         finally:
             app.MASTER_PASSWORD_HASH = orig_hash
 
+    def test_08_peminjaman_search(self):
+        """Uji pencarian pada fitur peminjaman & pengembalian."""
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        conn = database.get_standalone_db()
+        try:
+            b1 = conn.execute("SELECT id FROM buku WHERE kode = 'BK-001'").fetchone()["id"]
+            b2 = conn.execute("SELECT id FROM buku WHERE kode = 'BK-002'").fetchone()["id"]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES (?, ?, ?)", ("Andi Pencarian", "RT 01", "08111222333"))
+            a1 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES (?, ?, ?)", ("Rina Pengembalian", "RT 02", "08999888777"))
+            a2 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute(
+                "INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan) VALUES (?, ?, '2026-12-01', '2026-12-08', 'dipinjam', 'Catatan khusus alfa')",
+                (b1, a1),
+            )
+            conn.execute(
+                "INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan) VALUES (?, ?, '2026-12-01', '2026-12-08', 'kembali', 'Sudah beres beta')",
+                (b2, a2),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Cari berdasarkan nama peminjam
+        res = self.client.get("/peminjaman?q=Andi+Pencarian")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Andi Pencarian", res.data)
+        self.assertNotIn(b"Rina Pengembalian", res.data)
+
+        # Cari berdasarkan nomor HP di tab pengembalian
+        res = self.client.get("/peminjaman?status=kembali&q=08999888777")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Rina Pengembalian", res.data)
+        self.assertNotIn(b"Andi Pencarian", res.data)
+
+        # Cari berdasarkan kode buku
+        res = self.client.get("/peminjaman?q=BK-001")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Laskar Pelangi", res.data)
+        self.assertNotIn(b"Bumi Manusia", res.data)
+
+        # Cari berdasarkan catatan
+        res = self.client.get("/peminjaman?status=semua&q=beres+beta")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Rina Pengembalian", res.data)
+        self.assertNotIn(b"Andi Pencarian", res.data)
+
+        # Cek input saring cepat di form tambah peminjaman
+        res = self.client.get("/peminjaman/tambah")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"filterBukuSelect", res.data)
+        self.assertIn(b"filterAnggotaSelect", res.data)
+
+    def test_09_denda_keterlambatan_warning(self):
+        """Uji peringatan keterlambatan & warning denda (non-blocking)."""
+        from datetime import date, timedelta
+
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        kemarin_3_hari = (date.today() - timedelta(days=3)).strftime("%Y-%m-%d")
+        pinjam_tgl = (date.today() - timedelta(days=10)).strftime("%Y-%m-%d")
+
+        conn = database.get_standalone_db()
+        try:
+            b1 = conn.execute("SELECT id FROM buku WHERE kode = 'BK-001'").fetchone()["id"]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES (?, ?, ?)", ("Dedi Terlambat", "RT 03", "08555111222"))
+            a1 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute(
+                "INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status) VALUES (?, ?, ?, ?, 'dipinjam')",
+                (b1, a1, pinjam_tgl, kemarin_3_hari),
+            )
+            pinjam_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Pastikan warning keterlambatan & estimasi denda tampil di /peminjaman dan dashboard /
+        res = self.client.get("/peminjaman")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Terlambat 3 hari", res.data)
+        self.assertIn(b"Warning denda: Rp 3.000", res.data)
+        self.assertIn(b"Peringatan Keterlambatan:", res.data)
+
+        res_dash = self.client.get("/")
+        self.assertEqual(res_dash.status_code, 200)
+        self.assertIn(b"Terlambat 3 hari", res_dash.data)
+        self.assertIn(b"Warning Denda Rp 3.000", res_dash.data)
+
+        # Kembalikan tetap bisa dilakukan (warning aja, tidak memblokir), dan muncul flash warning
+        res_ret = self.client.post(f"/peminjaman/{pinjam_id}/kembalikan", follow_redirects=True)
+        self.assertEqual(res_ret.status_code, 200)
+        self.assertIn(b"terlambat 3 hari", res_ret.data)
+        self.assertIn(b"Warning denda keterlambatan: Rp 3.000", res_ret.data)
+
+    def test_10_stok_buku_peminjaman(self):
+        """Uji aturan stok: stok <= 1 tidak bisa dipinjam, stok terbatas warning, stok otomatis berubah."""
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        conn = database.get_standalone_db()
+        try:
+            conn.execute(
+                "INSERT INTO buku (kode, judul, jumlah) VALUES ('STK-0', 'Buku Stok Habis', 0)"
+            )
+            b0 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute(
+                "INSERT INTO buku (kode, judul, jumlah) VALUES ('STK-1', 'Buku Stok Satu', 1)"
+            )
+            b1 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute(
+                "INSERT INTO buku (kode, judul, jumlah) VALUES ('STK-2', 'Buku Stok Dua', 2)"
+            )
+            b2 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES ('Uji Stok', 'RT 05', '081234')")
+            a1 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Cek tampilan form tambah peminjaman dan daftar buku
+        res_form = self.client.get("/peminjaman/tambah")
+        self.assertEqual(res_form.status_code, 200)
+        self.assertIn(b"Sisa 1, Tidak Bisa Dipinjam", res_form.data)
+        self.assertIn(b"Stok Terbatas", res_form.data)
+
+        res_buku = self.client.get("/buku")
+        self.assertIn(b"Stok 1 (Tidak dipinjam)", res_buku.data)
+        self.assertIn(b"Terbatas", res_buku.data)
+        self.assertIn(b"Habis", res_buku.data)
+
+        # 1. Stok 0 ditolak
+        res_0 = self.client.post("/peminjaman/tambah", data={
+            "buku_id": str(b0),
+            "anggota_id": str(a1),
+            "tgl_pinjam": "2026-12-17",
+            "tgl_kembali": "2026-12-24",
+        }, follow_redirects=True)
+        self.assertIn(b"stok habis (0 eksemplar)", res_0.data)
+
+        # 2. Stok 1 ditolak
+        res_1 = self.client.post("/peminjaman/tambah", data={
+            "buku_id": str(b1),
+            "anggota_id": str(a1),
+            "tgl_pinjam": "2026-12-17",
+            "tgl_kembali": "2026-12-24",
+        }, follow_redirects=True)
+        self.assertIn(b"stok tinggal 1 eksemplar", res_1.data)
+
+        # 3. Stok 2 bisa dipinjam, muncul warning stok terbatas, dan stok turun jadi 1
+        res_2 = self.client.post("/peminjaman/tambah", data={
+            "buku_id": str(b2),
+            "anggota_id": str(a1),
+            "tgl_pinjam": "2026-12-17",
+            "tgl_kembali": "2026-12-24",
+        }, follow_redirects=True)
+        self.assertEqual(res_2.status_code, 200)
+        self.assertIn(b"Warning stok terbatas", res_2.data)
+
+        conn = database.get_standalone_db()
+        try:
+            stok_now = conn.execute("SELECT jumlah FROM buku WHERE id = ?", (b2,)).fetchone()["jumlah"]
+            self.assertEqual(stok_now, 1)
+            pinjam_id = conn.execute("SELECT id FROM peminjaman WHERE buku_id = ?", (b2,)).fetchone()["id"]
+        finally:
+            conn.close()
+
+        # 4. Percobaan pinjam kedua saat stok tinggal 1 ditolak
+        res_2_again = self.client.post("/peminjaman/tambah", data={
+            "buku_id": str(b2),
+            "anggota_id": str(a1),
+            "tgl_pinjam": "2026-12-17",
+            "tgl_kembali": "2026-12-24",
+        }, follow_redirects=True)
+        self.assertIn(b"stok tinggal 1 eksemplar", res_2_again.data)
+
+        # 5. Kembalikan buku -> stok naik lagi jadi 2
+        res_kembali = self.client.post(f"/peminjaman/{pinjam_id}/kembalikan", follow_redirects=True)
+        self.assertEqual(res_kembali.status_code, 200)
+        conn = database.get_standalone_db()
+        try:
+            stok_after = conn.execute("SELECT jumlah FROM buku WHERE id = ?", (b2,)).fetchone()["jumlah"]
+            self.assertEqual(stok_after, 2)
+        finally:
+            conn.close()
+
+        # 6. Uji edit status kembali -> dipinjam saat stok 1 ditolak
+        conn = database.get_standalone_db()
+        try:
+            conn.execute("UPDATE buku SET jumlah = 1 WHERE id = ?", (b2,))
+            conn.commit()
+        finally:
+            conn.close()
+        res_edit_fail = self.client.post(f"/peminjaman/{pinjam_id}/edit", data={
+            "tgl_kembali": "2026-12-24",
+            "catatan": "",
+            "status": "dipinjam",
+        }, follow_redirects=True)
+        self.assertIn(b"Status tidak dapat diubah ke Dipinjam", res_edit_fail.data)
+
+    def test_11_laporan_data_buku(self):
+        """Uji halaman formal Laporan Data Buku dan Export Excel-nya."""
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        # Tambahkan buku stok 0 untuk uji filter stok habis
+        conn = database.get_standalone_db()
+        try:
+            conn.execute(
+                "INSERT INTO buku (kode, judul, jumlah) VALUES ('LAP-0', 'Buku Habis Laporan', 0)"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Halaman laporan utama
+        res = self.client.get("/laporan/buku")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Perpustakaan Kelurahan Gunungpati", res.data)
+        self.assertIn(b"Laporan Inventaris Data Buku Perpustakaan", res.data)
+        self.assertIn(b"Laskar Pelangi", res.data)
+        self.assertIn(b"logo-semarang.png", res.data)
+        kop_part = res.data.split(b"kop-surat")[1].split(b"report-doc-title")[0]
+        self.assertNotIn(b"logo-kkn.png", kop_part)
+        self.assertIn(b"Petugas Perpustakaan Kelurahan Gunungpati", res.data)
+
+        # Filter stok habis
+        res_habis = self.client.get("/laporan/buku?stok_status=habis")
+        self.assertEqual(res_habis.status_code, 200)
+        self.assertIn(b"Buku Habis Laporan", res_habis.data)
+        self.assertNotIn(b"Laskar Pelangi", res_habis.data)
+
+        # Export Excel laporan terfilter
+        res_xlsx = self.client.get("/laporan/buku/excel?stok_status=habis")
+        self.assertEqual(res_xlsx.status_code, 200)
+        wb = openpyxl.load_workbook(io.BytesIO(res_xlsx.data))
+        ws = wb["Daftar Buku"]
+        rows = list(ws.iter_rows(values_only=True))
+        self.assertGreaterEqual(len(rows), 2)
+        exported_codes = [r[1] for r in rows[1:]]
+        self.assertIn("LAP-0", exported_codes)
+        self.assertNotIn("BK-001", exported_codes)
+        self.assertTrue(all(r[7] == 0 for r in rows[1:]))
+        res_xlsx.close()
+
+        # Export Excel saat hasil filter kosong
+        res_empty_xlsx = self.client.get("/laporan/buku/excel?q=TIDAK_ADA_BUKU_XYZ")
+        self.assertEqual(res_empty_xlsx.status_code, 200)
+        wb_empty = openpyxl.load_workbook(io.BytesIO(res_empty_xlsx.data))
+        self.assertEqual(len(list(wb_empty["Daftar Buku"].iter_rows(values_only=True))), 1)
+        res_empty_xlsx.close()
+
+    def test_12_laporan_sirkulasi_gabungan(self):
+        """Uji Laporan Sirkulasi Formal (8: Peminjaman, 9: Sudah Dikembalikan, 10: Belum Dikembalikan)."""
+        from datetime import date, timedelta
+
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        kemarin_2_hari = (date.today() - timedelta(days=2)).strftime("%Y-%m-%d")
+        pinjam_lama = "2026-11-01"
+        pinjam_baru = date.today().strftime("%Y-%m-%d")
+
+        conn = database.get_standalone_db()
+        try:
+            b1 = conn.execute("SELECT id FROM buku WHERE kode = 'BK-001'").fetchone()["id"]
+            b2 = conn.execute("SELECT id FROM buku WHERE kode = 'BK-005'").fetchone()["id"]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES ('Sari Belum Kembali', 'RT 01', '081111111')")
+            a1 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            conn.execute("INSERT INTO anggota (nama, alamat, no_hp) VALUES ('Toni Sudah Kembali', 'RT 02', '082222222')")
+            a2 = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+
+            conn.execute(
+                "INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status) VALUES (?, ?, ?, ?, 'dipinjam')",
+                (b1, a1, pinjam_baru, kemarin_2_hari),
+            )
+            conn.execute(
+                "INSERT INTO peminjaman (buku_id, anggota_id, tgl_pinjam, tgl_kembali, status, catatan) VALUES (?, ?, ?, '2026-11-08', 'kembali', 'Lengkap')",
+                (b2, a2, pinjam_lama),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        # 8. Laporan Semua Peminjaman
+        res_all = self.client.get("/laporan/sirkulasi?jenis=semua")
+        self.assertEqual(res_all.status_code, 200)
+        self.assertIn(b"Laporan Peminjaman Buku Perpustakaan", res_all.data)
+        self.assertIn(b"Sari Belum Kembali", res_all.data)
+        self.assertIn(b"Toni Sudah Kembali", res_all.data)
+        self.assertIn(b"logo-semarang.png", res_all.data)
+        kop_part = res_all.data.split(b"kop-surat")[1].split(b"report-doc-title")[0]
+        self.assertNotIn(b"logo-kkn.png", kop_part)
+
+        # 9. Laporan Sudah Dikembalikan
+        res_ret = self.client.get("/laporan/sirkulasi?jenis=kembali")
+        self.assertEqual(res_ret.status_code, 200)
+        self.assertIn(b"Laporan Buku Sudah Dikembalikan", res_ret.data)
+        self.assertIn(b"Toni Sudah Kembali", res_ret.data)
+        self.assertNotIn(b"Sari Belum Kembali", res_ret.data)
+
+        # 10. Laporan Belum Dikembalikan (termasuk warning keterlambatan)
+        res_active = self.client.get("/laporan/sirkulasi?jenis=dipinjam")
+        self.assertEqual(res_active.status_code, 200)
+        self.assertIn(b"Laporan Buku yang Belum Dikembalikan", res_active.data)
+        self.assertIn(b"Sari Belum Kembali", res_active.data)
+        self.assertNotIn(b"Toni Sudah Kembali", res_active.data)
+        self.assertIn(b"Terlambat 2 hari", res_active.data)
+
+        # Filter rentang tanggal
+        res_date = self.client.get(f"/laporan/sirkulasi?jenis=semua&tgl_dari={pinjam_baru}")
+        self.assertEqual(res_date.status_code, 200)
+        self.assertIn(b"Sari Belum Kembali", res_date.data)
+        self.assertNotIn(b"Toni Sudah Kembali", res_date.data)
+
+        # Export Excel Belum Dikembalikan
+        res_xlsx = self.client.get("/laporan/sirkulasi/excel?jenis=dipinjam&q=Sari+Belum+Kembali")
+        self.assertEqual(res_xlsx.status_code, 200)
+        wb = openpyxl.load_workbook(io.BytesIO(res_xlsx.data))
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][3], "Sari Belum Kembali")
+        self.assertEqual(rows[1][7], "Belum Dikembalikan")
+        self.assertIn("Terlambat 2 hari", rows[1][8])
+        res_xlsx.close()
+
+    def test_13_desktop_download_xlsx_validity(self):
+        """Uji validitas file .xlsx (ZIP PK header & openpyxl) dan bridge DesktopApi."""
+        import base64
+        import tempfile
+        from unittest.mock import MagicMock
+
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        # Pastikan seluruh endpoint .xlsx menghasilkan biner ZIP/XLSX valid (bukan HTML login)
+        for path in ("/template-excel", "/export-excel", "/laporan/buku/excel", "/laporan/sirkulasi/excel"):
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 200, path)
+            self.assertTrue(res.data.startswith(b"PK\x03\x04"), f"{path} bukan file XLSX valid!")
+            wb = openpyxl.load_workbook(io.BytesIO(res.data))
+            self.assertTrue(len(wb.sheetnames) >= 1)
+            res.close()
+
+        # Uji bridge DesktopApi.save_file_base64 menulis biner valid ke disk
+        res_tpl = self.client.get("/template-excel")
+        b64_payload = base64.b64encode(res_tpl.data).decode("ascii")
+        res_tpl.close()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_path = os.path.join(tmpdir, "uji_simpan")
+            api = app.DesktopApi()
+            mock_window = MagicMock()
+            mock_window.create_file_dialog.return_value = out_path
+            api.window = mock_window
+
+            result = api.save_file_base64("template_import_buku_gunungpati.xlsx", b64_payload)
+            self.assertTrue(result["ok"])
+            self.assertTrue(result["path"].endswith(".xlsx"))
+            with open(result["path"], "rb") as f:
+                saved = f.read()
+            self.assertTrue(saved.startswith(b"PK\x03\x04"))
+            wb_saved = openpyxl.load_workbook(io.BytesIO(saved))
+            self.assertIn("Template Buku", wb_saved.sheetnames)
+
+    def test_14_backup_security_validation(self):
+        """Uji validasi file restore .db agar file palsu tidak merusak database."""
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        fake_db = io.BytesIO(b"NOT A SQLITE FILE")
+        res = self.client.post(
+            "/backup/upload-restore",
+            data={"backup_file": (fake_db, "../../palsu.db")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"tidak valid atau bukan database SIPERPUS", res.data)
+
+        # Pastikan database tetap utuh dan tidak rusak
+        conn = database.get_standalone_db()
+        try:
+            cnt = conn.execute("SELECT COUNT(*) FROM buku").fetchone()[0]
+            self.assertGreater(cnt, 0)
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()

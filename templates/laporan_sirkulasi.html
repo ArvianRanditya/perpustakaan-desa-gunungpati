@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}{{ report_meta.judul }}{% endblock %}
+{% block page_title %}Laporan Sirkulasi{% endblock %}
+
+{% block content %}
+<!-- Header Halaman & Tombol Aksi (Non-Print) -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4 no-print">
+  <div>
+    <h3 class="fw-bold text-dark mb-1">Laporan Sirkulasi Peminjaman &amp; Pengembalian</h3>
+    <p class="text-muted mb-0 small">Laporan resmi gabungan: seluruh peminjaman, buku sudah dikembalikan, dan buku yang
+      belum dikembalikan.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('laporan_sirkulasi_excel', jenis=jenis, q=q, tgl_dari=tgl_dari, tgl_sampai=tgl_sampai) }}"
+      data-desktop-download="true" class="btn btn-secondary-white">
+      <svg class="icon-svg text-success" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span>Export Excel</span>
+    </a>
+    <button type="button" onclick="window.print()" class="btn btn-primary-blue shadow-sm">
+      <svg class="icon-svg" viewBox="0 0 24 24">
+        <path d="M6 9V2h12v7"></path>
+        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+        <rect x="6" y="14" width="12" height="8"></rect>
+      </svg>
+      <span>Cetak / Simpan PDF</span>
+    </button>
+  </div>
+</div>
+
+<!-- Tab Jenis Laporan & Filter (Non-Print) -->
+<div class="dash-card mb-4 no-print">
+  <div class="p-3 border-bottom d-flex flex-wrap gap-2">
+    <a href="{{ url_for('laporan_sirkulasi', jenis='semua', q=q, tgl_dari=tgl_dari, tgl_sampai=tgl_sampai) }}"
+      class="btn btn-sm {% if jenis == 'semua' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}">
+      <span>Laporan Peminjaman (Semua)</span>
+      <span class="ms-1 tabular-nums tab-count">{{ total_semua }}</span>
+    </a>
+    <a href="{{ url_for('laporan_sirkulasi', jenis='kembali', q=q, tgl_dari=tgl_dari, tgl_sampai=tgl_sampai) }}"
+      class="btn btn-sm {% if jenis == 'kembali' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}">
+      <span>Sudah Dikembalikan</span>
+      <span class="ms-1 tabular-nums tab-count">{{ total_sudah_kembali }}</span>
+    </a>
+    <a href="{{ url_for('laporan_sirkulasi', jenis='dipinjam', q=q, tgl_dari=tgl_dari, tgl_sampai=tgl_sampai) }}"
+      class="btn btn-sm {% if jenis == 'dipinjam' %}btn-primary-blue{% else %}btn-secondary-white{% endif %}">
+      <span>Belum Dikembalikan</span>
+      <span class="ms-1 tabular-nums tab-count">{{ total_belum_kembali }}</span>
+    </a>
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('laporan_sirkulasi') }}" class="row g-2 align-items-end">
+      <input type="hidden" name="jenis" value="{{ jenis }}">
+      <div class="col-12 col-md-4">
+        <label class="form-label small fw-semibold mb-1">Kata Kunci</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+          placeholder="Nama peminjam, HP, kode, atau judul buku...">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold mb-1">Dari Tgl Pinjam</label>
+        <input type="date" name="tgl_dari" value="{{ tgl_dari }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small fw-semibold mb-1">Sampai Tgl Pinjam</label>
+        <input type="date" name="tgl_sampai" value="{{ tgl_sampai }}" class="form-control form-control-sm">
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary-blue flex-fill justify-content-center">Terapkan</button>
+        {% if q or tgl_dari or tgl_sampai %}
+        <a href="{{ url_for('laporan_sirkulasi', jenis=jenis) }}" class="btn btn-sm btn-secondary-white">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Lembar Laporan Formal -->
+<div class="formal-report-sheet">
+  <!-- Kop Surat Formal -->
+  <div class="kop-surat">
+    <img src="{{ url_for('static', filename='img/logo-semarang.png') }}" alt="Logo Kota Semarang" class="kop-logo">
+    <div class="kop-text">
+      <div class="kop-instansi-atas">Pemerintah Kota Semarang &bull; Kecamatan Gunungpati</div>
+      <div class="kop-instansi-utama">Perpustakaan Kelurahan Gunungpati</div>
+      <div class="kop-alamat">{{ report_meta.subjudul }}</div>
+    </div>
+    <div class="kop-logo-spacer d-none d-sm-block" aria-hidden="true"></div>
+  </div>
+
+  <!-- Judul Dokumen -->
+  <div class="report-doc-title">
+    <h4>{{ report_meta.judul }}</h4>
+    <div class="small text-muted">Dicetak pada {{ tanggal_cetak }}</div>
+  </div>
+
+  <!-- Metadata Laporan -->
+  <div class="report-meta-grid">
+    <div><strong>Jenis Laporan:</strong> {{ report_meta.label }}</div>
+    <div><strong>Tanggal Cetak:</strong> {{ tanggal_cetak }}</div>
+    <div>
+      <strong>Periode Pinjam:</strong>
+      {% if tgl_dari or tgl_sampai %}
+      {{ tgl_dari or '...' }} s.d. {{ tgl_sampai or '...' }}
+      {% else %}
+      Semua Periode
+      {% endif %}
+    </div>
+    <div><strong>Kata Kunci:</strong> {{ q if q else '-' }}</div>
+    <div><strong>Jumlah Data Ditampilkan:</strong> {{ peminjaman|length }} transaksi</div>
+    <div><strong>Petugas Pencetak:</strong> {{ session.get('user') }}</div>
+  </div>
+
+  <!-- Ringkasan Eksekutif -->
+  <div class="report-summary-strip">
+    <div class="report-summary-box">
+      <div class="report-summary-label">Total Ditampilkan</div>
+      <div class="report-summary-value">{{ peminjaman|length }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Belum Dikembalikan</div>
+      <div class="report-summary-value">{{ total_belum_kembali }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Sudah Dikembalikan</div>
+      <div class="report-summary-value">{{ total_sudah_kembali }}</div>
+    </div>
+    <div class="report-summary-box">
+      <div class="report-summary-label">Melewati Tenggat</div>
+      <div class="report-summary-value">{{ total_terlambat }}</div>
+    </div>
+  </div>
+
+  <!-- Tabel Sirkulasi Formal -->
+  <div class="table-responsive">
+    <table class="table-formal">
+      <thead>
+        <tr>
+          <th style="width: 38px;">No</th>
+          <th style="width: 88px;">Kode Buku</th>
+          <th>Judul Buku</th>
+          <th>Nama Peminjam</th>
+          <th style="width: 110px;">No. HP</th>
+          <th style="width: 92px;">Tgl Pinjam</th>
+          <th style="width: 92px;">Batas Kembali</th>
+          <th style="width: 115px;">Status</th>
+          <th>Keterangan / Warning</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in peminjaman %}
+        <tr>
+          <td class="text-center tabular-nums">{{ loop.index }}</td>
+          <td class="text-center font-monospace fw-semibold">{{ p.buku_kode }}</td>
+          <td class="fw-semibold">{{ p.buku_judul }}</td>
+          <td>{{ p.anggota_nama }}</td>
+          <td class="tabular-nums">{{ p.anggota_hp or '-' }}</td>
+          <td class="text-center tabular-nums">{{ p.tgl_pinjam }}</td>
+          <td class="text-center tabular-nums">{{ p.tgl_kembali or '-' }}</td>
+          <td class="text-center fw-semibold">
+            {% if p.status == 'kembali' %}
+            Sudah Dikembalikan
+            {% else %}
+            Belum Dikembalikan
+            {% endif %}
+          </td>
+          <td>
+            {% if p.hari_terlambat > 0 %}
+            <span class="fw-semibold text-danger">
+              Terlambat {{ p.hari_terlambat }} hari (Warning denda: {{ p.estimasi_denda_fmt }})
+            </span>
+            {% else %}
+            {{ p.catatan or '-' }}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-center py-4 text-muted">Tidak ada data peminjaman yang sesuai dengan filter
+            laporan ini.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if peminjaman %}
+      <tfoot>
+        <tr>
+          <td colspan="7" class="text-end">Total Data pada Laporan ({{ report_meta.label }})</td>
+          <td colspan="2" class="text-center tabular-nums">{{ peminjaman|length }} Transaksi</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+
+  <!-- Blok Tanda Tangan Resmi -->
+  <div class="signature-section">
+    <div class="signature-box">
+      <div>Gunungpati, {{ tanggal_cetak }}</div>
+      <div class="fw-semibold mt-1">Petugas Perpustakaan Kelurahan Gunungpati,</div>
+      <div class="signature-space"></div>
+      <div class="fw-bold text-decoration-underline">{{ session.get('user') }}</div>
+      <div class="small text-muted">Perpustakaan Kelurahan Gunungpati</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

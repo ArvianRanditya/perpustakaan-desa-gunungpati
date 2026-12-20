@@ -120,6 +120,70 @@ def export_buku_to_excel(buku_list):
     return output
 
 
+def export_peminjaman_to_excel(peminjaman_list, sheet_title="Laporan Sirkulasi"):
+    """Mengekspor data peminjaman/pengembalian buku ke file Excel formal."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = sheet_title[:31]
+
+    header_fill = PatternFill(start_color="203764", end_color="203764", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    thin_border = Border(
+        left=Side(style='thin', color='E0E0E0'),
+        right=Side(style='thin', color='E0E0E0'),
+        top=Side(style='thin', color='E0E0E0'),
+        bottom=Side(style='thin', color='E0E0E0')
+    )
+
+    headers = [
+        "No", "Kode Buku", "Judul Buku", "Nama Peminjam", "No. HP",
+        "Tgl Pinjam", "Batas Kembali", "Status", "Keterangan / Warning"
+    ]
+    ws.append(headers)
+
+    for col_num in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_num)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for i, p in enumerate(peminjaman_list, start=1):
+        status_label = "Sudah Dikembalikan" if p.get("status") == "kembali" else "Belum Dikembalikan"
+        if p.get("hari_terlambat", 0) > 0:
+            ket = f"Terlambat {p['hari_terlambat']} hari (Warning denda: {p['estimasi_denda_fmt']})"
+        elif p.get("catatan"):
+            ket = p["catatan"]
+        else:
+            ket = "-"
+
+        ws.append([
+            i,
+            p.get("buku_kode") or "",
+            p.get("buku_judul") or "",
+            p.get("anggota_nama") or "",
+            p.get("anggota_hp") or "-",
+            p.get("tgl_pinjam") or "-",
+            p.get("tgl_kembali") or "-",
+            status_label,
+            ket,
+        ])
+
+    max_row = len(peminjaman_list) + 1
+    for row in ws.iter_rows(min_row=2, max_row=max_row, min_col=1, max_col=len(headers)):
+        for cell in row:
+            cell.border = thin_border
+            cell.alignment = Alignment(vertical="center")
+
+    col_widths = {1: 6, 2: 14, 3: 32, 4: 24, 5: 16, 6: 14, 7: 14, 8: 20, 9: 36}
+    for col_idx, width in col_widths.items():
+        ws.column_dimensions[openpyxl.utils.get_column_letter(col_idx)].width = width
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output
+
+
 def import_buku_from_file(file_storage, conn):
     """
     Membaca file Excel (.xlsx) atau CSV dan mengimpor ke tabel buku.

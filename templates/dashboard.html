@@ -209,9 +209,13 @@
                 <td><span class="badge-tag">{{ b.kategori_nama or 'Umum' }}</span></td>
                 <td><span class="small text-secondary">{{ b.rak or '-' }}</span></td>
                 <td class="text-center">
-                  <span class="badge {% if b.jumlah > 0 %}bg-success-subtle text-success border border-success-subtle{% else %}bg-danger-subtle text-danger border border-danger-subtle{% endif %} px-2 py-1 tabular-nums small">
-                    {{ b.jumlah }} eks
-                  </span>
+                  {% if b.jumlah <= 0 %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 tabular-nums small">0 eks (Habis)</span>
+                  {% elif b.jumlah <= 2 %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">{{ b.jumlah }} eks (Terbatas)</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 tabular-nums small">{{ b.jumlah }} eks</span>
+                  {% endif %}
                 </td>
               </tr>
               {% else %}
@@ -250,9 +254,11 @@
               <div class="notice-content">
                 <div class="notice-title">{{ p.buku_judul }}</div>
                 <div class="notice-desc">Peminjam: <strong>{{ p.anggota_nama }}</strong> ({{ p.no_hp or 'Tanpa HP' }})</div>
-                <div class="notice-date d-flex align-items-center gap-1">
-                  {% if p.tgl_kembali < today %}
-                    <span class="badge bg-danger text-white" style="font-size: 0.65rem;">Terlambat</span>
+                <div class="notice-date d-flex align-items-center gap-1 flex-wrap">
+                  {% if p.hari_terlambat > 0 %}
+                    <span class="badge bg-danger text-white" style="font-size: 0.65rem;">
+                      Terlambat {{ p.hari_terlambat }} hari &bull; Warning Denda {{ p.estimasi_denda_fmt }}
+                    </span>
                   {% else %}
                     <span>Tenggat: {{ p.tgl_kembali }}</span>
                   {% endif %}
