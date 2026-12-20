@@ -105,11 +105,11 @@
               <div class="fw-medium text-dark">{{ p.anggota_nama }}</div>
               <div class="text-muted small">{% if p.anggota_hp %}{{ p.anggota_hp }}{% endif %}</div>
             </td>
-            <td class="tabular-nums small text-secondary">{{ p.tgl_pinjam }}</td>
+            <td class="tabular-nums small text-secondary text-nowrap">{{ p.tgl_pinjam }}</td>
             <td class="tabular-nums small">
-              <span class="fw-semibold">{{ p.tgl_kembali }}</span>
+              <div class="fw-semibold text-nowrap">{{ p.tgl_kembali }}</div>
               {% if p.hari_terlambat > 0 %}
-                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1" style="font-size: 0.7rem;">
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle mt-1" style="font-size: 0.7rem;">
                   Terlambat {{ p.hari_terlambat }} hari
                 </span>
                 <div class="text-danger-emphasis mt-1 fw-semibold" style="font-size: 0.72rem;">

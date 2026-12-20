@@ -553,7 +553,7 @@ body {
   color: var(--text-muted);
   margin-bottom: 2px;
   line-height: 1.25;
-  min-height: 2.4em;
+  min-height: 2.5em;
   display: flex;
   align-items: flex-end;
 }
@@ -561,7 +561,22 @@ body {
 .kpi-subtext {
   font-size: 0.72rem;
   color: var(--text-light);
-  line-height: 1.2;
+  line-height: 1.25;
+  min-height: 2.5em;
+}
+
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .kpi-stat-card {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+  .kpi-icon-box {
+    width: 40px;
+    height: 40px;
+  }
+  .kpi-number {
+    font-size: 1.45rem;
+  }
 }
 
 /* ==========================================================================
@@ -580,6 +595,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -591,6 +607,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .dash-card-link {
@@ -598,6 +615,8 @@ body {
   font-weight: 600;
   color: var(--brand-blue);
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dash-card-link:hover {
@@ -719,12 +738,12 @@ body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 10px 18px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .table-dash tbody td {
-  padding: 12px 18px;
+  padding: 12px 14px;
   vertical-align: middle;
   border-bottom: 1px solid #f1f5f9;
   font-size: 0.85rem;
@@ -748,16 +767,30 @@ body {
   color: #1e293b;
   border: 1px solid #e2e8f0;
   border-radius: 4px;
+  white-space: nowrap;
+  display: inline-block;
 }
 
 .badge-tag {
   font-size: 0.75rem;
   font-weight: 500;
+  line-height: 1.3;
   padding: 3px 8px;
   background-color: #f8fafc;
   color: #475569;
   border: 1px solid #e2e8f0;
-  border-radius: var(--radius-pill);
+  border-radius: 6px;
+  display: inline-block;
+}
+
+/* Ensure consistent single-chevron native select appearance across modern Chromium/webviews */
+.form-select {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.form-select::picker-icon {
+  display: none;
 }
 
 /* Buttons */
@@ -1104,6 +1137,14 @@ body {
   .kop-logo {
     width: 48px;
     height: 48px;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .kop-surat {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
   }
 }
 
