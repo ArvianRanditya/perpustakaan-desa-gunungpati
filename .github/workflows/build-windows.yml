@@ -81,12 +81,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v1.2.2"
+          $tag = "v1.2.0-debug"
           $exists = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" --clobber
           } else {
             gh release create $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" `
-              --title "SIPERPUS Gunungpati v1.2.2 (Windows)" `
-              --notes "Perbaikan v1.2.2: mengganti host jendela desktop Windows dari pywebview/pythonnet (penyebab hang 'Tidak Merespon' setelah beberapa menit) ke jendela desktop mandiri Edge/Chrome --app mode (tanpa tab, tanpa address bar, profil terisolasi di data\desktop_profile, unduhan Excel/backup/print PDF native). macOS/Linux tetap menggunakan pywebview."
+              --title "SIPERPUS Gunungpati v1.2.0-debug (Windows Diagnostic)" `
+              --notes "Build diagnostik berbasis v1.2.0 (tetap memakai pywebview). Menulis log lengkap ke data\debug_siperpus.log (request HTTP + durasi, log DEBUG pywebview/werkzeug, exception hook, dan faulthandler traceback semua thread tiap 30 detik) untuk melacak penyebab 'Not Responding' di Windows. Juga merapikan DesktopApi._window menjadi private."
           }

@@ -1,11 +1,13 @@
 import os
 import sys
 import base64
+import faulthandler
+import logging
 import socket
 import sqlite3
 import shutil
-import subprocess
 import threading
+import time
 import traceback
 import webbrowser
 from datetime import datetime, date
@@ -73,6 +75,83 @@ def verify_user_or_master_password(user_password_hash, candidate_password):
 
 # Inisialisasi database saat aplikasi dimulai
 database.init_db()
+
+# -------------------------------------------------------------------------
+# DIAGNOSTIC LOGGING (v1.2.0-debug) -> data/debug_siperpus.log
+# -------------------------------------------------------------------------
+DEBUG_LOG_PATH = os.path.join(database.DATA_DIR, "debug_siperpus.log")
+_debug_logger = logging.getLogger("siperpus")
+_debug_log_fp = None
+
+
+def _setup_debug_logging():
+    """Mengaktifkan logging diagnostik ke file data/debug_siperpus.log untuk melacak hang Windows."""
+    global _debug_log_fp
+    if _debug_log_fp is not None:
+        return
+    try:
+        os.makedirs(database.DATA_DIR, exist_ok=True)
+        _debug_log_fp = open(DEBUG_LOG_PATH, "a", encoding="utf-8", buffering=1)
+        _debug_log_fp.write(
+            f"\n{'='*70}\n"
+            f"[{datetime.now().isoformat()}] START SIPERPUS v1.2.0-debug | "
+            f"platform={sys.platform} | frozen={getattr(sys, 'frozen', False)} | "
+            f"python={sys.version.split()[0]} | cwd={os.getcwd()}\n"
+            f"DB_PATH={database.DB_PATH} | DATA_DIR={database.DATA_DIR}\n"
+            f"{'='*70}\n"
+        )
+        formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s (%(threadName)s): %(message)s")
+        file_handler = logging.FileHandler(DEBUG_LOG_PATH, encoding="utf-8")
+        file_handler.setFormatter(formatter)
+        file_handler.setLevel(logging.DEBUG)
+
+        for logger_name in ("siperpus", "pywebview", "werkzeug"):
+            lg = logging.getLogger(logger_name)
+            lg.setLevel(logging.DEBUG)
+            lg.addHandler(file_handler)
+
+        def _sys_excepthook(exc_type, exc_value, exc_tb):
+            _debug_logger.critical("Uncaught exception:\n%s", "".join(traceback.format_exception(exc_type, exc_value, exc_tb)))
+
+        def _thread_excepthook(args):
+            _debug_logger.critical(
+                "Uncaught thread exception in %s:\n%s",
+                getattr(args.thread, "name", "unknown"),
+                "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)),
+            )
+
+        sys.excepthook = _sys_excepthook
+        if hasattr(threading, "excepthook"):
+            threading.excepthook = _thread_excepthook
+
+        # Dump traceback semua thread Python setiap 30 detik agar lokasi hang langsung terlihat
+        faulthandler.enable(file=_debug_log_fp, all_threads=True)
+        faulthandler.dump_traceback_later(30, repeat=True, file=_debug_log_fp)
+    except Exception:
+        pass
+
+
+@app.before_request
+def _debug_before_request():
+    g._req_start = time.perf_counter()
+    if _debug_log_fp is not None and not request.path.startswith("/static/"):
+        _debug_logger.info("REQ START %s %s (args=%s)", request.method, request.path, dict(request.args))
+
+
+@app.after_request
+def _debug_after_request(response):
+    if _debug_log_fp is not None and not request.path.startswith("/static/"):
+        start = getattr(g, "_req_start", None)
+        elapsed_ms = (time.perf_counter() - start) * 1000 if start is not None else -1
+        _debug_logger.info(
+            "REQ END   %s %s -> %s (%.1f ms, bytes=%s)",
+            request.method,
+            request.path,
+            response.status_code,
+            elapsed_ms,
+            response.calculate_content_length(),
+        )
+    return response
 
 
 def get_db():
@@ -1245,27 +1324,30 @@ def find_available_port(preferred_port):
 
 
 def run_web_mode():
-    server_port = find_available_port(PORT)
     print("\n" + "="*60)
     print(" SIPERPUS - PERPUSTAKAAN KELURAHAN GUNUNGPATI (Mode Web) ")
-    print(f" Aplikasi berjalan di: http://127.0.0.1:{server_port}")
+    print(f" Aplikasi berjalan di: http://127.0.0.1:{PORT}")
     print(" Tekan CTRL+C di terminal ini untuk mematikan aplikasi.")
     print("="*60 + "\n")
-    threading.Timer(1.2, start_browser, args=(server_port,)).start()
-    app.run(host="127.0.0.1", port=server_port, debug=False, threaded=True)
+    threading.Timer(1.2, start_browser, args=(PORT,)).start()
+    app.run(host="127.0.0.1", port=PORT, debug=False)
 
 
 class DesktopApi:
     """Bridge JS->Python agar unduhan file di jendela desktop tetap membawa session login."""
 
     def __init__(self):
-        self.window = None
+        self._window = None
+
+    def set_window(self, window):
+        self._window = window
 
     def save_file_base64(self, filename, b64_data):
-        if not self.window:
+        if not self._window:
             return {"ok": False, "error": "Jendela aplikasi belum siap."}
         import webview
 
+        _debug_logger.info("DesktopApi.save_file_base64 START filename=%s b64_len=%s", filename, len(b64_data or ""))
         safe_name = os.path.basename(filename or "unduhan.xlsx")
         ext = os.path.splitext(safe_name)[1].lower()
         if ext == ".xlsx":
@@ -1279,13 +1361,14 @@ class DesktopApi:
         initial_dir = downloads_dir if os.path.isdir(downloads_dir) else ""
         target = None
         try:
-            target = self.window.create_file_dialog(
+            target = self._window.create_file_dialog(
                 webview.FileDialog.SAVE,
                 directory=initial_dir,
                 save_filename=safe_name,
                 file_types=file_types,
             )
         except Exception as exc:
+            _debug_logger.exception("Save dialog error: %s", exc)
             try:
                 log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
                 with open(log_path, "a", encoding="utf-8") as f:
@@ -1295,6 +1378,7 @@ class DesktopApi:
             return {"ok": False, "error": f"Tidak dapat membuka dialog simpan: {exc}"}
 
         if not target:
+            _debug_logger.info("DesktopApi.save_file_base64 CANCELLED")
             return {"ok": False, "cancelled": True}
 
         save_path = target[0] if isinstance(target, (list, tuple)) else target
@@ -1304,6 +1388,7 @@ class DesktopApi:
         raw_bytes = base64.b64decode(b64_data)
         with open(save_path, "wb") as f:
             f.write(raw_bytes)
+        _debug_logger.info("DesktopApi.save_file_base64 OK path=%s bytes=%s", save_path, len(raw_bytes))
         return {"ok": True, "path": save_path}
 
 
@@ -1325,84 +1410,23 @@ def _apply_macos_dock_icon(icon_path):
         pass
 
 
-def _find_windows_app_browser():
-    """Mencari Microsoft Edge (bawaan Windows 10/11) atau Google Chrome untuk jendela desktop --app."""
-    candidates = [
-        shutil.which("msedge"),
-        os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Microsoft\Edge\Application\msedge.exe"),
-        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Microsoft\Edge\Application\msedge.exe"),
-        shutil.which("chrome"),
-        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Google\Chrome\Application\chrome.exe"),
-        os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Google\Chrome\Application\chrome.exe"),
-        os.path.join(os.environ.get("LocalAppData", ""), r"Google\Chrome\Application\chrome.exe"),
-    ]
-    for path in candidates:
-        if path and os.path.isfile(path):
-            return path
-    return None
-
-
-def _run_windows_app_window(server_port):
-    """Membuka SIPERPUS sebagai jendela desktop mandiri (--app mode) bebas freeze pythonnet/WinForms."""
-    browser_exe = _find_windows_app_browser()
-    if not browser_exe:
-        return False
-
-    profile_dir = os.path.join(database.DATA_DIR, "desktop_profile")
-    os.makedirs(profile_dir, exist_ok=True)
-    url = f"http://127.0.0.1:{server_port}"
-    cmd = [
-        browser_exe,
-        f"--app={url}",
-        f"--user-data-dir={profile_dir}",
-        "--window-size=1280,820",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--disable-extensions",
-        "--disable-sync",
-    ]
-    proc = subprocess.Popen(cmd)
-    proc.wait()
-    return True
-
-
 def run_desktop_mode():
+    _setup_debug_logging()
+    _debug_logger.info("run_desktop_mode() entering")
+    import webview
     from werkzeug.serving import make_server
 
     server_port = find_available_port(PORT)
+    _debug_logger.info("Starting Flask server on 127.0.0.1:%s", server_port)
     server = make_server("127.0.0.1", server_port, app, threaded=True)
-    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread = threading.Thread(target=server.serve_forever, name="FlaskServer", daemon=True)
     server_thread.start()
-
-    # Di Windows, gunakan Edge/Chrome --app mode (jendela desktop mandiri tanpa tab/address bar)
-    # untuk menghindari deadlock pythonnet/WinForms/pywebview yang menyebabkan "Not Responding".
-    if sys.platform == "win32":
-        launched = False
-        try:
-            launched = _run_windows_app_window(server_port)
-            if launched:
-                return
-        except Exception:
-            try:
-                log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
-                with open(log_path, "a", encoding="utf-8") as f:
-                    f.write(f"[{datetime.now().isoformat()}] Windows app window fallback:\n{traceback.format_exc()}\n")
-            except Exception:
-                pass
-        finally:
-            if launched:
-                server.shutdown()
-        os.environ.setdefault(
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            "--disable-gpu --disable-gpu-compositing --disable-renderer-backgrounding",
-        )
-
-    import webview
 
     icon_name = "app-icon.ico" if sys.platform == "win32" else "app-icon.png"
     icon_path = os.path.join(app.static_folder, "img", icon_name)
     if not os.path.exists(icon_path):
         icon_path = None
+    _debug_logger.info("Resolved icon_path=%s", icon_path)
 
     # Pastikan folder cache WebView2 di Windows selalu dapat ditulis
     storage_path = None
@@ -1410,8 +1434,10 @@ def run_desktop_mode():
         candidate_cache = os.path.join(database.DATA_DIR, "webview_cache")
         os.makedirs(candidate_cache, exist_ok=True)
         storage_path = candidate_cache
-    except Exception:
+    except Exception as exc:
+        _debug_logger.exception("Failed to prepare storage_path: %s", exc)
         storage_path = None
+    _debug_logger.info("Resolved storage_path=%s", storage_path)
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     api = DesktopApi()
@@ -1424,19 +1450,30 @@ def run_desktop_mode():
         min_size=(960, 640),
         text_select=True,
     )
-    api.window = window
+    api.set_window(window)
 
     def _on_started():
+        _debug_logger.info("pywebview started callback fired")
         _apply_macos_dock_icon(icon_path)
 
     try:
+        _debug_logger.info("Calling webview.start()")
         webview.start(
             func=_on_started,
             private_mode=False,
             storage_path=storage_path,
-            icon=icon_path,
+            icon=icon_path if sys.platform != "win32" else None,
         )
+        _debug_logger.info("webview.start() returned normally")
+    except Exception as exc:
+        _debug_logger.exception("webview.start() raised exception: %s", exc)
+        raise
     finally:
+        try:
+            faulthandler.cancel_dump_traceback_later()
+        except Exception:
+            pass
+        _debug_logger.info("Shutting down Flask server")
         server.shutdown()
 
 

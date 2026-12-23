@@ -664,7 +664,7 @@ class PerpustakaanAppTestCase(unittest.TestCase):
             api = app.DesktopApi()
             mock_window = MagicMock()
             mock_window.create_file_dialog.return_value = out_path
-            api.window = mock_window
+            api.set_window(mock_window)
 
             result = api.save_file_base64("template_import_buku_gunungpati.xlsx", b64_payload)
             self.assertTrue(result["ok"])
