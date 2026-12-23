@@ -92,6 +92,21 @@
                      placeholder="Contoh: Rak A-1">
             </div>
 
+            <!-- ISBN -->
+            <div class="col-12 col-md-6">
+              <label for="isbn" class="form-label">ISBN</label>
+              <input type="text" class="form-control font-monospace" id="isbn" name="isbn"
+                     value="{{ form_data.get('isbn', '') }}"
+                     placeholder="Contoh: 978-602-0000-00-0">
+            </div>
+
+            <!-- Deskripsi -->
+            <div class="col-12">
+              <label for="deskripsi" class="form-label">Deskripsi / Keterangan</label>
+              <textarea class="form-control" id="deskripsi" name="deskripsi" rows="3"
+                        placeholder="Ringkasan isi atau keterangan tambahan buku...">{{ form_data.get('deskripsi', '') }}</textarea>
+            </div>
+
           </div>
 
           <hr class="my-4" style="border-color: var(--border-subtle);">

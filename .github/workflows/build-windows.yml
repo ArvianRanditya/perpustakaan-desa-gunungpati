@@ -34,7 +34,7 @@ jobs:
       - name: Build file .exe dengan PyInstaller
         shell: cmd
         run: |
-          pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
+          pyinstaller --noconfirm --onefile --noconsole --name "Perpustakaan-Gunungpati" --icon "static\img\app-icon.ico" --add-data "templates;templates" --add-data "static;static" --collect-all openpyxl --collect-all webview --collect-all pythonnet --collect-all clr_loader app.py
 
       - name: Uji jalankan .exe dan cek log desktop mode
         shell: pwsh
@@ -81,12 +81,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v1.1.0"
+          $tag = "v1.2.0"
           $exists = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" --clobber
           } else {
             gh release create $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" `
-              --title "SIPERPUS Gunungpati v1.1.0 (Windows)" `
-              --notes "Pembaruan v1.1.0: pencarian di peminjaman & pengembalian, warning denda keterlambatan, aturan & warning stok buku, laporan inventaris & sirkulasi formal (PDF/Excel), data awal realistis Kelurahan Gunungpati, serta perbaikan ekspor .xlsx pada aplikasi desktop."
+              --title "SIPERPUS Gunungpati v1.2.0 (Windows)" `
+              --notes "Pembaruan v1.2.0: dukungan kolom ISBN & Deskripsi terpisah dari Judul, import Excel cerdas untuk format client (kode diseragamkan BK-001 dst., skip header ganda & baris kosong, normalisasi typo kategori), aturan stok 1 tetap bisa dipinjam dengan warning stok terakhir, icon aplikasi baru (.ico/.png & Dock macOS), serta perbaikan stabilitas desktop Windows (storage_path WebView2, timeout SQLite, dan logging dialog simpan)."
           }

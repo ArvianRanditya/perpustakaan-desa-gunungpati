@@ -76,7 +76,7 @@ database.init_db()
 
 def get_db():
     if "db" not in g:
-        g.db = sqlite3.connect(DB_PATH)
+        g.db = sqlite3.connect(DB_PATH, timeout=10.0)
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
@@ -238,6 +238,8 @@ def _parse_and_validate_buku_form(db, form, exclude_id=None):
     kategori_raw = form.get("kategori_id", "").strip()
     jumlah_raw = form.get("jumlah", "1").strip()
     rak = form.get("rak", "").strip()
+    isbn = form.get("isbn", "").strip()
+    deskripsi = form.get("deskripsi", "").strip()
 
     if not kode or not judul:
         return None, "Kode buku dan judul buku wajib diisi sebelum menyimpan."
@@ -272,6 +274,8 @@ def _parse_and_validate_buku_form(db, form, exclude_id=None):
         kategori_id,
         jumlah,
         rak or None,
+        isbn or None,
+        deskripsi or None,
     ), None
 
 
@@ -313,8 +317,8 @@ def buku_tambah():
         kode, judul = parsed[0], parsed[1]
         try:
             db.execute(
-                """INSERT INTO buku (kode, judul, pengarang, penerbit, tahun, kategori_id, jumlah, rak)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO buku (kode, judul, pengarang, penerbit, tahun, kategori_id, jumlah, rak, isbn, deskripsi)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 parsed,
             )
             db.commit()
@@ -357,7 +361,7 @@ def buku_edit(id):
         try:
             db.execute(
                 """UPDATE buku 
-                   SET kode = ?, judul = ?, pengarang = ?, penerbit = ?, tahun = ?, kategori_id = ?, jumlah = ?, rak = ?
+                   SET kode = ?, judul = ?, pengarang = ?, penerbit = ?, tahun = ?, kategori_id = ?, jumlah = ?, rak = ?, isbn = ?, deskripsi = ?
                    WHERE id = ?""",
                 (*parsed, id),
             )
@@ -577,7 +581,7 @@ def anggota_hapus(id):
 # -------------------------------------------------------------------------
 
 DENDA_PER_HARI = int(os.environ.get("DENDA_PER_HARI", 1000))
-MIN_STOK_PINJAM = 2  # Minimal harus ada 2 eksemplar agar tersisa minimal 1 di perpustakaan
+MIN_STOK_PINJAM = 1  # Minimal harus ada 1 eksemplar untuk dipinjam (stok 1 tetap bisa dipinjam dengan warning)
 STOK_TERBATAS_BATAS = 2  # Peringatan stok terbatas jika stok <= 2
 
 
@@ -728,10 +732,16 @@ def peminjaman_tambah():
                     )
                     db.commit()
                     sisa_stok = buku["jumlah"] - 1
-                    if sisa_stok <= 1:
+                    if sisa_stok == 0:
                         flash(
                             f"Pencatatan peminjaman '{buku['judul']}' disimpan. "
-                            f"Warning stok terbatas: sisa stok sekarang tinggal {sisa_stok} eksemplar (tidak dapat dipinjam lagi sebelum dikembalikan).",
+                            f"Warning stok terakhir: stok buku sekarang habis (0 eksemplar) sampai dikembalikan.",
+                            "warning",
+                        )
+                    elif sisa_stok <= 1:
+                        flash(
+                            f"Pencatatan peminjaman '{buku['judul']}' disimpan. "
+                            f"Warning stok terbatas: sisa stok sekarang tinggal {sisa_stok} eksemplar.",
                             "warning",
                         )
                     else:
@@ -805,6 +815,7 @@ def peminjaman_edit(id):
 
     try:
         old_status = existing["status"]
+        stok_warning_msg = None
         if old_status != status and existing["buku_id"]:
             if old_status == "dipinjam" and status == "kembali":
                 adjust_book_stock(db, existing["buku_id"], 1)
@@ -819,13 +830,19 @@ def peminjaman_edit(id):
                     )
                     return redirect(url_for("peminjaman_list"))
                 adjust_book_stock(db, existing["buku_id"], -1)
+                sisa_baru = (buku["jumlah"] or 0) - 1
+                if sisa_baru == 0:
+                    stok_warning_msg = f"Warning stok terakhir: stok '{buku['judul']}' sekarang habis (0 eksemplar) sampai dikembalikan."
 
         db.execute(
             "UPDATE peminjaman SET tgl_kembali = ?, catatan = ?, status = ? WHERE id = ?",
             (tgl_kembali, catatan, status, id)
         )
         db.commit()
-        flash("Data peminjaman berhasil diperbarui!", "success")
+        if stok_warning_msg:
+            flash(f"Data peminjaman berhasil diperbarui. {stok_warning_msg}", "warning")
+        else:
+            flash("Data peminjaman berhasil diperbarui!", "success")
     except Exception as e:
         db.rollback()
         flash(f"Gagal memperbarui peminjaman: {str(e)}", "danger")
@@ -856,8 +873,12 @@ def query_filtered_buku(db, q="", kategori_id="", stok_status="semua", rak="", o
     params = []
     if q:
         like_q = f"%{q}%"
-        query += " AND (b.judul LIKE ? OR b.kode LIKE ? OR COALESCE(b.pengarang, '') LIKE ? OR COALESCE(b.penerbit, '') LIKE ? OR COALESCE(b.rak, '') LIKE ?)"
-        params.extend([like_q, like_q, like_q, like_q, like_q])
+        query += (
+            " AND (b.judul LIKE ? OR b.kode LIKE ? OR COALESCE(b.pengarang, '') LIKE ?"
+            " OR COALESCE(b.penerbit, '') LIKE ? OR COALESCE(b.rak, '') LIKE ?"
+            " OR COALESCE(b.isbn, '') LIKE ? OR COALESCE(b.deskripsi, '') LIKE ?)"
+        )
+        params.extend([like_q, like_q, like_q, like_q, like_q, like_q, like_q])
     if kategori_id:
         query += " AND b.kategori_id = ?"
         params.append(kategori_id)
@@ -1254,12 +1275,23 @@ class DesktopApi:
 
         downloads_dir = os.path.expanduser("~/Downloads")
         initial_dir = downloads_dir if os.path.isdir(downloads_dir) else ""
-        target = self.window.create_file_dialog(
-            webview.FileDialog.SAVE,
-            directory=initial_dir,
-            save_filename=safe_name,
-            file_types=file_types,
-        )
+        target = None
+        try:
+            target = self.window.create_file_dialog(
+                webview.FileDialog.SAVE,
+                directory=initial_dir,
+                save_filename=safe_name,
+                file_types=file_types,
+            )
+        except Exception as exc:
+            try:
+                log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
+                with open(log_path, "a", encoding="utf-8") as f:
+                    f.write(f"[{datetime.now().isoformat()}] Save dialog error:\n{traceback.format_exc()}\n")
+            except Exception:
+                pass
+            return {"ok": False, "error": f"Tidak dapat membuka dialog simpan: {exc}"}
+
         if not target:
             return {"ok": False, "cancelled": True}
 
@@ -1273,6 +1305,24 @@ class DesktopApi:
         return {"ok": True, "path": save_path}
 
 
+def _apply_macos_dock_icon(icon_path):
+    """Mengatur icon Dock macOS saat aplikasi dijalankan lewat Python/pywebview."""
+    if sys.platform != "darwin" or not icon_path or not os.path.exists(icon_path):
+        return
+    try:
+        from AppKit import NSApplication, NSImage
+        from PyObjCTools import AppHelper
+
+        def _set_icon():
+            image = NSImage.alloc().initWithContentsOfFile_(icon_path)
+            if image:
+                NSApplication.sharedApplication().setApplicationIconImage_(image)
+
+        AppHelper.callAfter(_set_icon)
+    except Exception:
+        pass
+
+
 def run_desktop_mode():
     import webview
     from werkzeug.serving import make_server
@@ -1281,6 +1331,20 @@ def run_desktop_mode():
     server = make_server("127.0.0.1", server_port, app, threaded=True)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
+
+    icon_name = "app-icon.ico" if sys.platform == "win32" else "app-icon.png"
+    icon_path = os.path.join(app.static_folder, "img", icon_name)
+    if not os.path.exists(icon_path):
+        icon_path = None
+
+    # Pastikan folder cache WebView2 di Windows selalu dapat ditulis
+    storage_path = None
+    try:
+        candidate_cache = os.path.join(database.DATA_DIR, "webview_cache")
+        os.makedirs(candidate_cache, exist_ok=True)
+        storage_path = candidate_cache
+    except Exception:
+        storage_path = None
 
     webview.settings["ALLOW_DOWNLOADS"] = True
     api = DesktopApi()
@@ -1294,8 +1358,17 @@ def run_desktop_mode():
         text_select=True,
     )
     api.window = window
+
+    def _on_started():
+        _apply_macos_dock_icon(icon_path)
+
     try:
-        webview.start(private_mode=False)
+        webview.start(
+            func=_on_started,
+            private_mode=False,
+            storage_path=storage_path,
+            icon=icon_path,
+        )
     finally:
         server.shutdown()
 

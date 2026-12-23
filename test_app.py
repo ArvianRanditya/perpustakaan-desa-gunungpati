@@ -379,7 +379,7 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         self.assertIn(b"Warning denda keterlambatan: Rp 3.000", res_ret.data)
 
     def test_10_stok_buku_peminjaman(self):
-        """Uji aturan stok: stok <= 1 tidak bisa dipinjam, stok terbatas warning, stok otomatis berubah."""
+        """Uji aturan stok: stok 0 tidak bisa dipinjam, stok 1 bisa dipinjam dengan warning, stok otomatis berubah."""
         with self.client.session_transaction() as sess:
             sess["user"] = "admin"
             sess["user_id"] = 1
@@ -407,11 +407,11 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         # Cek tampilan form tambah peminjaman dan daftar buku
         res_form = self.client.get("/peminjaman/tambah")
         self.assertEqual(res_form.status_code, 200)
-        self.assertIn(b"Sisa 1, Tidak Bisa Dipinjam", res_form.data)
+        self.assertIn(b"Eksemplar Terakhir, Warning", res_form.data)
         self.assertIn(b"Stok Terbatas", res_form.data)
 
         res_buku = self.client.get("/buku")
-        self.assertIn(b"Stok 1 (Tidak dipinjam)", res_buku.data)
+        self.assertIn(b"Stok 1 (Terakhir)", res_buku.data)
         self.assertIn(b"Terbatas", res_buku.data)
         self.assertIn(b"Habis", res_buku.data)
 
@@ -424,16 +424,33 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         }, follow_redirects=True)
         self.assertIn(b"stok habis (0 eksemplar)", res_0.data)
 
-        # 2. Stok 1 ditolak
+        # 2. Stok 1 BISA dipinjam dengan warning stok terakhir, dan stok turun jadi 0
         res_1 = self.client.post("/peminjaman/tambah", data={
             "buku_id": str(b1),
             "anggota_id": str(a1),
             "tgl_pinjam": "2026-12-17",
             "tgl_kembali": "2026-12-24",
         }, follow_redirects=True)
-        self.assertIn(b"stok tinggal 1 eksemplar", res_1.data)
+        self.assertEqual(res_1.status_code, 200)
+        self.assertIn(b"Warning stok terakhir", res_1.data)
 
-        # 3. Stok 2 bisa dipinjam, muncul warning stok terbatas, dan stok turun jadi 1
+        conn = database.get_standalone_db()
+        try:
+            stok_b1_now = conn.execute("SELECT jumlah FROM buku WHERE id = ?", (b1,)).fetchone()["jumlah"]
+            self.assertEqual(stok_b1_now, 0)
+        finally:
+            conn.close()
+
+        # 3. Percobaan pinjam ulang buku stok 0 ditolak
+        res_1_again = self.client.post("/peminjaman/tambah", data={
+            "buku_id": str(b1),
+            "anggota_id": str(a1),
+            "tgl_pinjam": "2026-12-17",
+            "tgl_kembali": "2026-12-24",
+        }, follow_redirects=True)
+        self.assertIn(b"stok habis (0 eksemplar)", res_1_again.data)
+
+        # 4. Stok 2 bisa dipinjam, muncul warning stok terbatas, dan stok turun jadi 1
         res_2 = self.client.post("/peminjaman/tambah", data={
             "buku_id": str(b2),
             "anggota_id": str(a1),
@@ -451,15 +468,6 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         finally:
             conn.close()
 
-        # 4. Percobaan pinjam kedua saat stok tinggal 1 ditolak
-        res_2_again = self.client.post("/peminjaman/tambah", data={
-            "buku_id": str(b2),
-            "anggota_id": str(a1),
-            "tgl_pinjam": "2026-12-17",
-            "tgl_kembali": "2026-12-24",
-        }, follow_redirects=True)
-        self.assertIn(b"stok tinggal 1 eksemplar", res_2_again.data)
-
         # 5. Kembalikan buku -> stok naik lagi jadi 2
         res_kembali = self.client.post(f"/peminjaman/{pinjam_id}/kembalikan", follow_redirects=True)
         self.assertEqual(res_kembali.status_code, 200)
@@ -470,10 +478,10 @@ class PerpustakaanAppTestCase(unittest.TestCase):
         finally:
             conn.close()
 
-        # 6. Uji edit status kembali -> dipinjam saat stok 1 ditolak
+        # 6. Uji edit status kembali -> dipinjam saat stok 0 ditolak
         conn = database.get_standalone_db()
         try:
-            conn.execute("UPDATE buku SET jumlah = 1 WHERE id = ?", (b2,))
+            conn.execute("UPDATE buku SET jumlah = 0 WHERE id = ?", (b2,))
             conn.commit()
         finally:
             conn.close()
@@ -483,6 +491,20 @@ class PerpustakaanAppTestCase(unittest.TestCase):
             "status": "dipinjam",
         }, follow_redirects=True)
         self.assertIn(b"Status tidak dapat diubah ke Dipinjam", res_edit_fail.data)
+
+        # 7. Uji edit status kembali -> dipinjam saat stok 1 berhasil dengan warning
+        conn = database.get_standalone_db()
+        try:
+            conn.execute("UPDATE buku SET jumlah = 1 WHERE id = ?", (b2,))
+            conn.commit()
+        finally:
+            conn.close()
+        res_edit_ok = self.client.post(f"/peminjaman/{pinjam_id}/edit", data={
+            "tgl_kembali": "2026-12-24",
+            "catatan": "",
+            "status": "dipinjam",
+        }, follow_redirects=True)
+        self.assertIn(b"Warning stok terakhir", res_edit_ok.data)
 
     def test_11_laporan_data_buku(self):
         """Uji halaman formal Laporan Data Buku dan Export Excel-nya."""
@@ -676,6 +698,79 @@ class PerpustakaanAppTestCase(unittest.TestCase):
             self.assertGreater(cnt, 0)
         finally:
             conn.close()
+
+    def test_15_isbn_deskripsi_and_client_format_import(self):
+        """Uji import format client (header ganda, kode diseragamkan, ISBN & Deskripsi terpisah, typo kategori)."""
+        with self.client.session_transaction() as sess:
+            sess["user"] = "admin"
+            sess["user_id"] = 1
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Daftar Buku"
+        ws.append([3, "Kode", "Judul", "Penulis", "ISBN", "Kategori", "Total Eksemplar", "Tersedia", "Deskripsi"])
+        ws.append(["No", "Kode", "Judul", "Penulis", "ISBN", "Kategori", "Total Eksemplar", "Tersedia", "Deskripsi"])
+        ws.append([1, "", '"PERATURAN WALIKOTA TEST NOMER 34 TAHUN 2013', "Pemkot", "978-602-1234-56-7", "Adminitrasi", 1, 1, "Jadwal Retensi Arsip Test"])
+        ws.append([2, "146", '"PERATURAN DAERAH TEST NOMOR 3 TAHUN 2012"', "", "", "pandun", 2, 2, "Retribusi Jasa Test"])
+        ws.append([3, "146", "KEPUTUSAN BERSAMA TEST", "", "", "KEBIJAKAN PUPBLIK", "", "", "Keterangan Default Stok"])
+        ws.append([4, "", "", "", "", "", "", "", ""])  # baris kosong hanya No
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+
+        res = self.client.post(
+            "/import-excel",
+            data={"file": (buf, "daftar_buku_client.xlsx")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b"Sukses mengimpor 3 data buku", res.data)
+
+        conn = database.get_standalone_db()
+        try:
+            row1 = conn.execute(
+                "SELECT b.*, k.nama AS kategori_nama FROM buku b LEFT JOIN kategori k ON b.kategori_id = k.id WHERE b.judul = ?",
+                ("PERATURAN WALIKOTA TEST NOMER 34 TAHUN 2013",),
+            ).fetchone()
+            self.assertIsNotNone(row1)
+            self.assertRegex(row1["kode"], r"^BK-\d{3,}$")
+            self.assertEqual(row1["isbn"], "978-602-1234-56-7")
+            self.assertEqual(row1["deskripsi"], "Jadwal Retensi Arsip Test")
+            self.assertNotIn("Jadwal Retensi Arsip Test", row1["judul"])
+            self.assertEqual(row1["kategori_nama"], "Administrasi")
+            self.assertEqual(row1["jumlah"], 1)
+
+            row2 = conn.execute(
+                "SELECT b.*, k.nama AS kategori_nama FROM buku b LEFT JOIN kategori k ON b.kategori_id = k.id WHERE b.judul = ?",
+                ("PERATURAN DAERAH TEST NOMOR 3 TAHUN 2012",),
+            ).fetchone()
+            self.assertIsNotNone(row2)
+            self.assertRegex(row2["kode"], r"^BK-\d{3,}$")
+            self.assertNotEqual(row1["kode"], row2["kode"])
+            self.assertEqual(row2["kategori_nama"], "Panduan")
+            self.assertEqual(row2["jumlah"], 2)
+
+            row3 = conn.execute(
+                "SELECT b.*, k.nama AS kategori_nama FROM buku b LEFT JOIN kategori k ON b.kategori_id = k.id WHERE b.judul = ?",
+                ("KEPUTUSAN BERSAMA TEST",),
+            ).fetchone()
+            self.assertIsNotNone(row3)
+            self.assertRegex(row3["kode"], r"^BK-\d{3,}$")
+            self.assertEqual(row3["kategori_nama"], "Kebijakan Publik")
+            self.assertEqual(row3["jumlah"], 1)
+        finally:
+            conn.close()
+
+        # Pastikan pencarian bekerja untuk ISBN dan Deskripsi
+        res_search_desc = self.client.get("/buku?q=Jadwal Retensi Arsip Test")
+        self.assertEqual(res_search_desc.status_code, 200)
+        self.assertIn(b"PERATURAN WALIKOTA TEST NOMER 34 TAHUN 2013", res_search_desc.data)
+
+        res_search_isbn = self.client.get("/buku?q=978-602-1234-56-7")
+        self.assertEqual(res_search_isbn.status_code, 200)
+        self.assertIn(b"PERATURAN WALIKOTA TEST NOMER 34 TAHUN 2013", res_search_isbn.data)
 
 
 if __name__ == "__main__":

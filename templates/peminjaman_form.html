@@ -34,12 +34,12 @@
                 {% if stok_val < min_stok_pinjam %}disabled{% endif %}
                 {% if form_data.get('buku_id')|string == b.id|string %}selected{% endif %}
               >
-                [{{ b.kode }}] {{ b.judul }} (Stok: {{ stok_val }} eks{% if stok_val == 0 %} - Habis{% elif stok_val < min_stok_pinjam %} - Sisa 1, Tidak Bisa Dipinjam{% elif stok_val <= stok_terbatas_batas %} - Stok Terbatas{% endif %})
+                [{{ b.kode }}] {{ b.judul }} (Stok: {{ stok_val }} eks{% if stok_val == 0 %} - Habis{% elif stok_val == 1 %} - Eksemplar Terakhir, Warning{% elif stok_val <= stok_terbatas_batas %} - Stok Terbatas{% endif %})
               </option>
               {% endfor %}
             </select>
             <div class="form-text small text-muted">
-              Aturan stok: buku dengan stok <strong>0 atau 1 eksemplar</strong> tidak dapat dipinjam (minimal tersisa 1 eksemplar di rak).
+              Aturan stok: buku dengan stok <strong>0 eksemplar</strong> tidak dapat dipinjam. Stok <strong>1 eksemplar</strong> tetap bisa dipinjam dengan peringatan.
             </div>
             <div id="stokWarningBox" class="alert alert-warning border-0 py-2 px-3 mt-2 mb-0 small d-none" role="alert">
               <strong>Warning Stok Terbatas:</strong> <span id="stokWarningText"></span>
@@ -177,7 +177,10 @@
         return;
       }
       const stokVal = parseInt(stokAttr, 10);
-      if (stokVal <= stokTerbatasBatas) {
+      if (stokVal === 1) {
+        warningText.textContent = "Stok buku ini tinggal 1 eksemplar (terakhir). Setelah dipinjam stok akan habis (0 eksemplar) di rak sampai dikembalikan.";
+        warningBox.classList.remove("d-none");
+      } else if (stokVal <= stokTerbatasBatas) {
         warningText.textContent = `Stok buku ini tinggal ${stokVal} eksemplar (terbatas). Setelah dipinjam akan tersisa ${stokVal - 1} eksemplar di rak.`;
         warningBox.classList.remove("d-none");
       } else {

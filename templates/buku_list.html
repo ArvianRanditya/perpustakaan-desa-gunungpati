@@ -95,8 +95,11 @@
             </td>
             <td>
               <div class="fw-semibold text-dark">{{ b.judul }}</div>
+              {% if b.deskripsi %}
+              <div class="small text-secondary text-wrap" style="max-width: 420px;">{{ b.deskripsi }}</div>
+              {% endif %}
               <div class="small text-muted">
-                {{ b.pengarang or 'Pengarang -' }} &bull; <span class="text-secondary">{{ b.penerbit or 'Penerbit -' }}</span>
+                {{ b.pengarang or 'Pengarang -' }} &bull; <span class="text-secondary">{{ b.penerbit or 'Penerbit -' }}</span>{% if b.isbn %} &bull; <span class="font-monospace">ISBN: {{ b.isbn }}</span>{% endif %}
               </div>
             </td>
             <td>
@@ -113,7 +116,7 @@
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">
                   1 eks
                 </span>
-                <div class="text-warning-emphasis mt-1 fw-semibold" style="font-size: 0.7rem;">Stok 1 (Tidak dipinjam)</div>
+                <div class="text-warning-emphasis mt-1 fw-semibold" style="font-size: 0.7rem;">Stok 1 (Terakhir)</div>
               {% elif b.jumlah == 2 %}
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1 tabular-nums small">
                   2 eks
@@ -145,6 +148,8 @@
                   data-kategori-id="{{ b.kategori_id or '' }}"
                   data-jumlah="{{ b.jumlah }}"
                   data-rak="{{ b.rak or '' }}"
+                  data-isbn="{{ b.isbn or '' }}"
+                  data-deskripsi="{{ b.deskripsi or '' }}"
                   data-action="{{ url_for('buku_edit', id=b.id) }}"
                   title="Edit {{ b.judul }}" aria-label="Edit {{ b.judul }}">
                   <svg class="icon-svg icon-svg-sm text-secondary" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -235,6 +240,14 @@
               <label for="editBukuRak" class="form-label">Lokasi Rak</label>
               <input type="text" class="form-control" id="editBukuRak" name="rak" placeholder="Contoh: Rak A-1">
             </div>
+            <div class="col-12 col-md-6">
+              <label for="editBukuIsbn" class="form-label">ISBN</label>
+              <input type="text" class="form-control font-monospace" id="editBukuIsbn" name="isbn" placeholder="Contoh: 978-602-0000-00-0">
+            </div>
+            <div class="col-12">
+              <label for="editBukuDeskripsi" class="form-label">Deskripsi / Keterangan</label>
+              <textarea class="form-control" id="editBukuDeskripsi" name="deskripsi" rows="2" placeholder="Keterangan tambahan buku..."></textarea>
+            </div>
           </div>
         </div>
 
@@ -299,6 +312,8 @@ document.addEventListener("DOMContentLoaded", function() {
     document.getElementById("editBukuKategori").value = btn.dataset.kategoriId;
     document.getElementById("editBukuJumlah").value = btn.dataset.jumlah;
     document.getElementById("editBukuRak").value = btn.dataset.rak;
+    document.getElementById("editBukuIsbn").value = btn.dataset.isbn || "";
+    document.getElementById("editBukuDeskripsi").value = btn.dataset.deskripsi || "";
     editModal.show();
   }
 

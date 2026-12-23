@@ -21,7 +21,7 @@ os.makedirs(BACKUP_DIR, exist_ok=True)
 
 def get_standalone_db():
     """Mengembalikan koneksi SQLite langsung (untuk background/scripts)."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -53,9 +53,18 @@ def init_db():
                 kategori_id INTEGER,
                 jumlah INTEGER DEFAULT 1,
                 rak TEXT,
+                isbn TEXT,
+                deskripsi TEXT,
                 FOREIGN KEY (kategori_id) REFERENCES kategori(id) ON DELETE SET NULL
             );
         """)
+
+        # Migrasi ringan untuk database lama yang belum memiliki kolom isbn/deskripsi
+        existing_cols = {row["name"] for row in cursor.execute("PRAGMA table_info(buku)").fetchall()}
+        if "isbn" not in existing_cols:
+            cursor.execute("ALTER TABLE buku ADD COLUMN isbn TEXT")
+        if "deskripsi" not in existing_cols:
+            cursor.execute("ALTER TABLE buku ADD COLUMN deskripsi TEXT")
 
         # 3. Tabel Users
         cursor.execute("""
