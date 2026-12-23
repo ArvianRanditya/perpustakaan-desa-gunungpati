@@ -65,12 +65,6 @@ jobs:
           New-Item -ItemType Directory -Force -Path "release_win\data", "release_win\backup" | Out-Null
           Copy-Item "dist\Perpustakaan-Gunungpati.exe" "release_win\"
           Copy-Item "PANDUAN_PETUGAS.md" "release_win\"
-          @"
-          @echo off
-          title SIPERPUS Gunungpati (Mode Browser)
-          cd /d "%~dp0"
-          start "" "Perpustakaan-Gunungpati.exe" --web
-          "@ | Set-Content -Path "release_win\Jalankan-Mode-Browser.bat" -Encoding ASCII
           New-Item -ItemType File -Force -Path "release_win\data\.gitkeep", "release_win\backup\.gitkeep" | Out-Null
           Compress-Archive -Path "release_win\*" -DestinationPath "Perpustakaan-Gunungpati-Windows.zip" -Force
           Get-Item "release_win\Perpustakaan-Gunungpati.exe", "Perpustakaan-Gunungpati-Windows.zip" | Select-Object Name, Length
@@ -87,12 +81,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "v1.2.1"
+          $tag = "v1.2.2"
           $exists = gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" --clobber
           } else {
             gh release create $tag "Perpustakaan-Gunungpati-Windows.zip" "dist\Perpustakaan-Gunungpati.exe" `
-              --title "SIPERPUS Gunungpati v1.2.1 (Windows)" `
-              --notes "Perbaikan v1.2.1: menonaktifkan akselerasi GPU & background throttling WebView2 untuk mencegah hang 'Tidak Merespon' setelah beberapa menit di Windows, perbaikan port otomatis & threaded pada mode --web, serta menambahkan Jalankan-Mode-Browser.bat sebagai opsi cadangan bebas WebView2."
+              --title "SIPERPUS Gunungpati v1.2.2 (Windows)" `
+              --notes "Perbaikan v1.2.2: mengganti host jendela desktop Windows dari pywebview/pythonnet (penyebab hang 'Tidak Merespon' setelah beberapa menit) ke jendela desktop mandiri Edge/Chrome --app mode (tanpa tab, tanpa address bar, profil terisolasi di data\desktop_profile, unduhan Excel/backup/print PDF native). macOS/Linux tetap menggunakan pywebview."
           }

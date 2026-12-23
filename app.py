@@ -4,6 +4,7 @@ import base64
 import socket
 import sqlite3
 import shutil
+import subprocess
 import threading
 import traceback
 import webbrowser
@@ -1324,21 +1325,79 @@ def _apply_macos_dock_icon(icon_path):
         pass
 
 
+def _find_windows_app_browser():
+    """Mencari Microsoft Edge (bawaan Windows 10/11) atau Google Chrome untuk jendela desktop --app."""
+    candidates = [
+        shutil.which("msedge"),
+        os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Microsoft\Edge\Application\msedge.exe"),
+        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Microsoft\Edge\Application\msedge.exe"),
+        shutil.which("chrome"),
+        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Google\Chrome\Application\chrome.exe"),
+        os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Google\Chrome\Application\chrome.exe"),
+        os.path.join(os.environ.get("LocalAppData", ""), r"Google\Chrome\Application\chrome.exe"),
+    ]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+
+def _run_windows_app_window(server_port):
+    """Membuka SIPERPUS sebagai jendela desktop mandiri (--app mode) bebas freeze pythonnet/WinForms."""
+    browser_exe = _find_windows_app_browser()
+    if not browser_exe:
+        return False
+
+    profile_dir = os.path.join(database.DATA_DIR, "desktop_profile")
+    os.makedirs(profile_dir, exist_ok=True)
+    url = f"http://127.0.0.1:{server_port}"
+    cmd = [
+        browser_exe,
+        f"--app={url}",
+        f"--user-data-dir={profile_dir}",
+        "--window-size=1280,820",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-sync",
+    ]
+    proc = subprocess.Popen(cmd)
+    proc.wait()
+    return True
+
+
 def run_desktop_mode():
-    if sys.platform == "win32":
-        # Nonaktifkan akselerasi GPU & background throttling WebView2 untuk mencegah hang "Not Responding"
-        # setelah beberapa menit pada laptop Windows dengan driver grafis/memori terbatas.
-        os.environ.setdefault(
-            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
-            "--disable-gpu --disable-gpu-compositing --disable-renderer-backgrounding",
-        )
-    import webview
     from werkzeug.serving import make_server
 
     server_port = find_available_port(PORT)
     server = make_server("127.0.0.1", server_port, app, threaded=True)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
+
+    # Di Windows, gunakan Edge/Chrome --app mode (jendela desktop mandiri tanpa tab/address bar)
+    # untuk menghindari deadlock pythonnet/WinForms/pywebview yang menyebabkan "Not Responding".
+    if sys.platform == "win32":
+        launched = False
+        try:
+            launched = _run_windows_app_window(server_port)
+            if launched:
+                return
+        except Exception:
+            try:
+                log_path = os.path.join(database.DATA_DIR, "desktop_error.log")
+                with open(log_path, "a", encoding="utf-8") as f:
+                    f.write(f"[{datetime.now().isoformat()}] Windows app window fallback:\n{traceback.format_exc()}\n")
+            except Exception:
+                pass
+        finally:
+            if launched:
+                server.shutdown()
+        os.environ.setdefault(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--disable-gpu --disable-gpu-compositing --disable-renderer-backgrounding",
+        )
+
+    import webview
 
     icon_name = "app-icon.ico" if sys.platform == "win32" else "app-icon.png"
     icon_path = os.path.join(app.static_folder, "img", icon_name)
