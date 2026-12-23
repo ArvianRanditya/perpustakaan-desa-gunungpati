@@ -1244,13 +1244,14 @@ def find_available_port(preferred_port):
 
 
 def run_web_mode():
+    server_port = find_available_port(PORT)
     print("\n" + "="*60)
     print(" SIPERPUS - PERPUSTAKAAN KELURAHAN GUNUNGPATI (Mode Web) ")
-    print(f" Aplikasi berjalan di: http://127.0.0.1:{PORT}")
+    print(f" Aplikasi berjalan di: http://127.0.0.1:{server_port}")
     print(" Tekan CTRL+C di terminal ini untuk mematikan aplikasi.")
     print("="*60 + "\n")
-    threading.Timer(1.2, start_browser, args=(PORT,)).start()
-    app.run(host="127.0.0.1", port=PORT, debug=False)
+    threading.Timer(1.2, start_browser, args=(server_port,)).start()
+    app.run(host="127.0.0.1", port=server_port, debug=False, threaded=True)
 
 
 class DesktopApi:
@@ -1324,6 +1325,13 @@ def _apply_macos_dock_icon(icon_path):
 
 
 def run_desktop_mode():
+    if sys.platform == "win32":
+        # Nonaktifkan akselerasi GPU & background throttling WebView2 untuk mencegah hang "Not Responding"
+        # setelah beberapa menit pada laptop Windows dengan driver grafis/memori terbatas.
+        os.environ.setdefault(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--disable-gpu --disable-gpu-compositing --disable-renderer-backgrounding",
+        )
     import webview
     from werkzeug.serving import make_server
 
